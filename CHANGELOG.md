@@ -20,6 +20,14 @@ uses [Semantic Versioning](https://semver.org/).
   every human-written test of `result` passes; `eval` scores drafts of the
   existing rules on their own tests. Drafts run under OPA capabilities with
   no network.
+- `draft_rule.py eval`: `--rules DIR` scores rules kept outside the
+  repository, `--runs N` drafts each rule N times and reports saveable drafts
+  (clean, every behavior test passing: what `draft` would write) per rule and
+  the cost per saveable draft, and `--save DIR` keeps the drafts and a
+  `results.json` for audit. A held-out set should be written and fixed before
+  any draft. A draft that is not clean now shows the first `opa check` error
+  of each failing mode, and model-derived text is printed without control
+  characters. The prompt is unchanged and pinned by a test.
 
 ### Changed
 
