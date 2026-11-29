@@ -1,0 +1,3 @@
+# False positives: sha256 prompt digests in a commit that the scan still reads in history.
+206bf4826c3df230de29880e32f8208d2dc54167:scripts/test_draft_rule.py:generic-api-key:34
+206bf4826c3df230de29880e32f8208d2dc54167:scripts/test_draft_rule.py:generic-api-key:37

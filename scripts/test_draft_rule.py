@@ -21,23 +21,25 @@ MODEL = "claude-sonnet-5-5"
 ALL = sorted(p.name for p in dr.RULES.iterdir() if p.is_dir())
 EBS = "ebs-volume-encrypted"
 ALWAYS_PASS = 'package wiz\n\nresult := "pass"\n'
-# sha256 of SYSTEM + the user prompt, taken from the code at 01b5f46. Eval scores are only
-# comparable while these hold: update one only for a deliberate change to the prompt or a rule.yaml.
-PROMPTS = {
-    "cloudtrail-integrity": "5ed59322652a926430b576a5f5bf5941852ebedcc4793a163a822680ec050cb4",
-    "cloudwatch-log-group-retention-kms": "4481c604017f16d559e6f6a47ab045e01f81edc8bcfef70f0f69140e3969142a",
-    "ebs-volume-encrypted": "bd00ca19699082030f7529accf910e2288e05a3cf6195bdd241c03d3ac69a119",
-    "ec2-imdsv2-required": "b8ca3b270694e285f8c41450bd26546bae0d3d2ef34e27716dec9181f4974606",
-    "iam-github-oidc-trust-pinned": "f967a7f1f7efef18db5c506ff43fde62e1ed98575fd4dc52971aea59d52af3e8",
-    "kms-cmk-rotation": "074ca2a7d349845fc7809d88612c33ff8020188ac748325be8604c94df045f1d",
-    "rds-encrypted-not-public": "d649c342844d8ac9d2baa2262bfba90875b94e460598a6f71c6b0815c8b1da47",
-    "s3-block-public-access": "5fc436d2605516a11eebcec5be6665e1da76e59ad73d2a313dba2e69e3a46446",
-    "s3-default-encryption-cmk": "23fb9a3a9993a1da108cac860f57dc2a0622a94d148820ef19caef933893213d",
-    "s3-deny-insecure-transport": "9c346e882a8414ec272d2bf4280bb196df7740f7cd634b6d8247aeed25e187a8",
-    "s3-server-access-logging": "9b765922622cd2bcbd83f25788a9c7b6c6123e4469b67e4bd74924e39ec4bb78",
-    "s3-versioning-enabled": "5da1a90d4238809496f9ca7c9b681d4e69b373100ad27c53886014edd5fa4d2d",
-    "sg-no-public-management-ports": "60a7351b7f73d494762d8e9dc6d65b9d5939f798693984e8fd92527b515f8c9c",
-}
+# sha256 of SYSTEM + the user prompt of these rules in order, taken from the code at 01b5f46. Eval
+# scores are only comparable while it holds: update it only for a deliberate change to the prompt
+# or a rule.yaml. One digest, because Gitleaks reads a digest next to a rule name as an API key.
+PINNED_RULES = (
+    "cloudtrail-integrity",
+    "cloudwatch-log-group-retention-kms",
+    "ebs-volume-encrypted",
+    "ec2-imdsv2-required",
+    "iam-github-oidc-trust-pinned",
+    "kms-cmk-rotation",
+    "rds-encrypted-not-public",
+    "s3-block-public-access",
+    "s3-default-encryption-cmk",
+    "s3-deny-insecure-transport",
+    "s3-server-access-logging",
+    "s3-versioning-enabled",
+    "sg-no-public-management-ports",
+)
+PINNED_PROMPTS = "4597d1eac673fed69ceab0564189ecb1dda9f85199cee0fabd46c9cc0b01d2f1"
 
 
 def human(rule_id):
@@ -69,10 +71,9 @@ class PromptTest(unittest.TestCase):
             self.assertNotIn("arn:aws:iam", prompt)
 
     def test_prompts_of_the_default_rules_are_pinned(self):
-        self.assertLessEqual(set(PROMPTS), set(ALL))
-        for rule_id, digest in PROMPTS.items():
-            prompt = "".join(dr.build_prompt(rule_id)).encode()
-            self.assertEqual(hashlib.sha256(prompt).hexdigest(), digest, rule_id)
+        self.assertLessEqual(set(PINNED_RULES), set(ALL))
+        prompts = "".join("".join(dr.build_prompt(rule_id)) for rule_id in PINNED_RULES)
+        self.assertEqual(hashlib.sha256(prompts.encode()).hexdigest(), PINNED_PROMPTS)
 
     def test_terminal_text_has_no_control_characters(self):
         nasty = "a\x1b[2Jb\u202ec\rd\x07e\x00"
