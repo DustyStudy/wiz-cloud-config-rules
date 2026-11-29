@@ -402,6 +402,10 @@ def spend(results: list[Result], model: str) -> str:
 def report(results: list[Result], model: str) -> None:
     for result in results:
         print(result.line())
+        if not (result.error or result.problem):  # a rejected draft fails them all
+            for name, kind in sorted(result.plan.items()):
+                if kind != "wording" and name not in result.passed:
+                    print(f"    {'missed' if kind == 'fail' else 'wrong'}: {name}")
     scored = [r for r in results if not r.error]
     behavior = [r.behavior for r in scored]
     wording = [r.count("wording") for r in scored]

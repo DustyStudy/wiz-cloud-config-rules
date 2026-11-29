@@ -110,6 +110,12 @@ class SandboxTest(unittest.TestCase):
         self.assertGreater(result.missed, 0)
         self.assertLess(result.behavior[0], result.behavior[1])
         self.assertIn(f"missed {result.missed}", result.line())
+        out = io.StringIO()
+        with redirect_stdout(out):
+            dr.report([result], MODEL)
+        listed = {line.split(": ")[1] for line in out.getvalue().splitlines() if line.startswith("    missed: ")}
+        self.assertEqual(listed, {n for n, k in result.plan.items() if k == "fail"} - result.passed)
+        self.assertEqual(len(listed), result.missed)
 
     def test_broken_draft_scores_zero_of_n(self):
         result = dr.attempt(EBS, self.plan, MODEL, stub(lambda _: "package wiz\n\nresult := "), self.caps)
