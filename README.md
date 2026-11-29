@@ -220,9 +220,26 @@ python scripts/draft_rule.py eval --rules ../held-out/rules --runs 3 --save ../h
 - `eval --save DIR` writes each draft to `DIR/<model>/run<k>/<id>.rego` and
   the per-test results to `DIR/<model>/results.json`, and refuses to start if
   `DIR/<model>` exists. The drafts are unreviewed model output kept as data
-  for audit: do not load them.
+  for audit: do not load them. Each row of `results.json` has the reply's
+  `stop_reason` and the model the API reported (`reported_model`); both are
+  null when no reply arrived. So `max_tokens` is a draft cut off at the output
+  limit, `refusal` is a refusal, and an `error` with a null `stop_reason` is an
+  API or network error.
 - A draft that is not clean is listed with the first error of each failing
   `opa check` mode.
+- Each request is streamed and may use up to 64,000 output tokens, thinking
+  included, on every model. A reply that reaches the limit is an error, not a
+  draft, and is still paid for. The most one draft can cost in output, at the
+  prices in the script (input tokens come on top):
+
+  | Model | Output price per million tokens | 64,000 output tokens |
+  |---|---|---|
+  | `claude-sonnet-5-5` | $10.00 | $0.64 |
+  | `claude-opus-5-5` | $20.00 | $1.28 |
+  | `claude-haiku-5-5` | $0.50 | $0.032 |
+
+  `eval` sends one request per rule per run, so 13 rules with `--runs 3` on
+  `claude-opus-5-5` can cost up to 39 x $1.28 = $49.92 in output.
 
 - `draft` writes `policy.rego` only when every behavior test (a test of
   `result`) passes and the draft passes `opa check` in strict and
@@ -248,6 +265,12 @@ python scripts/draft_rule.py eval --rules ../held-out/rules --runs 3 --save ../h
   bound, not as a measure of how well Claude drafts a new rule.
 - The prompt and the rule descriptions were revised after a first eval, so
   scores on these 13 rules are no longer a blind measure; confirm on new rules.
+- The prompt changed again: it now lets a draft import
+  `future.keywords.contains` and `future.keywords.every` when it uses them
+  (before, only `if` and `in`, so a draft using `every` or `contains` could
+  not pass `--v0-compatible`), and the output limit rose from 16,000 to 64,000
+  tokens. Scores from before this change are not comparable with scores after
+  it. A test pins the prompt, so any later change is deliberate.
 - A draft is run as untrusted code: in a temporary folder with only the draft
   and a copy of the test file, without your environment variables, and with
   OPA capabilities that remove network access, non-deterministic built-ins,

@@ -43,6 +43,19 @@ uses [Semantic Versioning](https://semver.org/).
   `rule.yaml` says, and AWS defaults stated there apply to absent fields.
   Both were revised after a first eval, so eval scores on these rules are no
   longer blind.
+- The drafting prompt now allows `future.keywords.contains` and
+  `future.keywords.every` next to `if` and `in`, each only when the file uses
+  it. Before, a draft that used `every` or `contains` could not be clean in
+  `--v0-compatible` mode. The prompt no longer says strict mode rejects unused
+  imports: OPA 1.21.2 does not report an unused `future.keywords` import.
+  Eval scores from before this prompt change are not comparable with later
+  ones; the pinned prompt digest changed with it.
+- `draft_rule.py` asks for up to 64,000 output tokens on every model, up from
+  16,000, which ended long drafts early, and streams the reply as the SDK
+  requires for that limit. Worst-case output cost per draft is in the README.
+- `results.json` from `eval --save` adds `stop_reason` and `reported_model` to
+  each row, so a reply cut at the limit, a refusal and an API error can be
+  told apart. The existing keys are unchanged.
 
 ### Fixed
 
