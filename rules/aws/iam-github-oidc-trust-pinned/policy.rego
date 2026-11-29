@@ -43,10 +43,12 @@ policy_doc := d if {
 	t := decoded_text(policy_raw)
 	json.is_valid(t)
 	d := json.unmarshal(t)
+	is_object(d)
 }
 
+# Any present value that is not a document object fails, including false and 0.
 policy_unparseable if {
-	policy_raw
+	_ = policy_raw
 	not policy_doc
 }
 
@@ -72,10 +74,18 @@ github_principal(p) if {
 	endswith(f, sprintf(":oidc-provider/%s", [gh]))
 }
 
+allows_assume(s) if assume_action(object.get(s, "Action", []))
+
+# NotAction allows every action it does not list; an empty or malformed one excludes nothing (fail closed).
+allows_assume(s) if {
+	na := s.NotAction
+	not assume_action(na)
+}
+
 relevant contains s if {
 	some s in statements
 	object.get(s, "Effect", "") == "Allow"
-	assume_action(object.get(s, "Action", []))
+	allows_assume(s)
 	github_principal(object.get(s, "Principal", {}))
 }
 

@@ -21,12 +21,18 @@ directory_bucket if endswith(fieldd(input, "Name", "name", ""), "--x-s3")
 
 target_bucket := fieldd(fieldd(input, "LoggingEnabled", "loggingEnabled", {}), "TargetBucket", "targetBucket", "")
 
+# Anything but a non-empty string names no bucket.
+has_target if {
+	is_string(target_bucket)
+	trim_space(target_bucket) != ""
+}
+
 default result := "pass"
 
 result := "skip" if {
 	directory_bucket
 } else := "fail" if {
-	target_bucket == ""
+	not has_target
 }
 
 currentConfiguration := "Server access logging is not enabled." if result == "fail"

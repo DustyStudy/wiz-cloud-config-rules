@@ -34,14 +34,28 @@ port_protocols := {"tcp", "6", "udp", "17"}
 # A missing protocol is unknown, so it is treated as all traffic (fail closed).
 all_protocols := {"-1", "all", ""}
 
+# prefix_len is the number after the last "/", or 0 when it cannot be read (fail closed).
+# Undefined when there is no "/": that is a single host address.
+prefix_len(cidr) := num(trim_space(parts[count(parts) - 1]), 0) if {
+	parts := split(cidr, "/")
+	count(parts) > 1
+}
+
+# A range wider than the largest private block (10.0.0.0/8, fc00::/7) must include public space.
+# shortcut: ranges of /8 (IPv6 /7) or longer are not added up, so 256 /8 rules pass; upgrade to summing ranges if that evasion is seen.
+broad(cidr, min_private, _) if prefix_len(cidr) < min_private
+
+# The all-zero address with no prefix names no host, so it is read as the whole space.
+broad(cidr, _, zero) if trim_space(cidr) == zero
+
 public(p) if {
 	some r in fieldd(p, "IpRanges", "ipRanges", [])
-	fieldd(r, "CidrIp", "cidrIp", "") == "0.0.0.0/0"
+	broad(fieldd(r, "CidrIp", "cidrIp", ""), 8, "0.0.0.0")
 }
 
 public(p) if {
 	some r in fieldd(p, "Ipv6Ranges", "ipv6Ranges", [])
-	fieldd(r, "CidrIpv6", "cidrIpv6", "") == "::/0"
+	broad(fieldd(r, "CidrIpv6", "cidrIpv6", ""), 7, "::")
 }
 
 protocol(p) := lower(sprintf("%v", [fieldd(p, "IpProtocol", "ipProtocol", "")]))
@@ -79,4 +93,4 @@ currentConfiguration := "Security group ingress rules are not available." if {
 	result == "fail"
 }
 
-expectedConfiguration := "No ingress rule allows 0.0.0.0/0 or ::/0 to reach port 22 or 3389 (TCP or UDP) or all traffic."
+expectedConfiguration := "No ingress rule allows 0.0.0.0/0, ::/0 or any range wider than /8 (IPv4) or /7 (IPv6) to reach port 22 or 3389 (TCP or UDP) or all traffic."
