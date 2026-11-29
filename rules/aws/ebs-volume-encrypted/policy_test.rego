@@ -14,6 +14,9 @@ test_camel_case_passes if {
 
 test_unencrypted_fails if {
 	wiz.result == "fail" with input as {"VolumeId": "vol-1", "Encrypted": false}
+}
+
+test_unencrypted_message if {
 	wiz.currentConfiguration == "EBS volume is not encrypted." with input as {"VolumeId": "vol-1", "Encrypted": false}
 }
 

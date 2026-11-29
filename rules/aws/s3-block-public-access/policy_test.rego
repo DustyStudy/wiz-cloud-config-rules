@@ -16,9 +16,13 @@ test_camel_case_passes if {
 	wiz.result == "pass" with input as {"name": "data", "publicAccessBlockConfiguration": {"blockPublicAcls": true, "ignorePublicAcls": true, "blockPublicPolicy": true, "restrictPublicBuckets": true}}
 }
 
-test_one_off_fails_naming_it if {
+test_one_off_fails if {
 	cfg := object.union(bucket, {"PublicAccessBlockConfiguration": object.union(all_on, {"BlockPublicPolicy": false})})
 	wiz.result == "fail" with input as cfg
+}
+
+test_one_off_message_names_it if {
+	cfg := object.union(bucket, {"PublicAccessBlockConfiguration": object.union(all_on, {"BlockPublicPolicy": false})})
 	wiz.currentConfiguration == "Bucket public access block settings not enabled: BlockPublicPolicy." with input as cfg
 }
 
