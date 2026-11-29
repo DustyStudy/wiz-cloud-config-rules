@@ -1,6 +1,14 @@
 id: sg-no-public-management-ports
 name: Security group does not expose SSH or RDP to the internet
-description: No security group ingress rule may allow 0.0.0.0/0 or ::/0 to reach port 22 or 3389 over TCP or UDP, or allow all traffic.
+description: >-
+  No security group ingress rule may allow 0.0.0.0/0 or ::/0 to reach port 22 or 3389 over TCP or
+  UDP, or allow all traffic. A rule reaches a port when its port range includes it. TCP and UDP are
+  matched by name or by protocol number (6 and 17), and all traffic is protocol -1 or all. A rule
+  with no protocol is treated as all traffic, and a TCP or UDP rule with a missing or unreadable
+  port bound is treated as starting at port 0 or ending at port 65535. Other protocols, such as
+  ICMP, are ignored. Only the exact CIDRs 0.0.0.0/0 and ::/0 count as the internet; narrower ranges,
+  prefix lists and security group sources are not checked. A security group with an empty ingress
+  list passes, but one whose ingress list is missing or is not a list fails.
 severity: CRITICAL
 target_native_types: [securityGroup]
 nist_800_53: [SC-7, AC-17]

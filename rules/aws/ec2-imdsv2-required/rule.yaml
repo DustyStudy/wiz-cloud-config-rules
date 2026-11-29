@@ -1,6 +1,10 @@
 id: ec2-imdsv2-required
 name: EC2 instance requires IMDSv2
-description: EC2 instances must require session tokens (IMDSv2) for the instance metadata service, or have the metadata endpoint disabled.
+description: >-
+  EC2 instances must require session tokens (IMDSv2) for the instance metadata service, or have the
+  metadata endpoint disabled. The rule passes when HttpTokens is required or HttpEndpoint is
+  disabled. When the endpoint state is not reported, the AWS default of enabled applies, so an
+  instance with no metadata options fails.
 severity: HIGH
 target_native_types: [instance]
 nist_800_53: [AC-3, CM-6]

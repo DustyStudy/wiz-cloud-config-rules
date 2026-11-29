@@ -1,6 +1,9 @@
 id: s3-versioning-enabled
 name: S3 bucket versioning is enabled
-description: General purpose S3 buckets must have versioning enabled so overwritten or deleted objects can be recovered.
+description: >-
+  General purpose S3 buckets must have versioning enabled so overwritten or deleted objects can be
+  recovered. Versioning that was never enabled or is suspended fails. Directory buckets (names
+  ending in --x-s3) are skipped, because they do not support versioning.
 severity: MEDIUM
 target_native_types: [bucket]
 nist_800_53: [CP-9]

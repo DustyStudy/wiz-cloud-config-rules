@@ -26,6 +26,15 @@ uses [Semantic Versioning](https://semver.org/).
 - Four tests that checked both `result` and the `currentConfiguration` text
   are split into one test of each, so the drafting eval can score behavior
   apart from wording. 195 tests, up from 191.
+- Ten `rule.yaml` descriptions now state what the policy already did: which
+  resources are skipped, accepted alternatives, AWS defaults and what counts
+  as an exception. No policy or test changed; the longer text is what the
+  module deploys to Wiz.
+- The drafting prompt no longer says missing data always fails. Data that
+  shows compliance fails closed, data that decides scope skips as the
+  `rule.yaml` says, and AWS defaults stated there apply to absent fields.
+  Both were revised after a first eval, so eval scores on these rules are no
+  longer blind.
 
 ## [0.2.0] - 2026-10-17
 
