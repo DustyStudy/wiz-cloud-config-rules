@@ -142,6 +142,9 @@ test_document_absent_skips if {
 
 test_unparseable_fails if {
 	wiz.result == "fail" with input as {"AssumeRolePolicyDocument": "%7Bbroken"}
+}
+
+test_unparseable_message if {
 	wiz.currentConfiguration == "Trust policy could not be parsed." with input as {"AssumeRolePolicyDocument": "%7Bbroken"}
 }
 

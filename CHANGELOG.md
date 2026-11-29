@@ -17,8 +17,15 @@ uses [Semantic Versioning](https://semver.org/).
   keep logs at least 365 days or never expire (AU-9, AU-11).
 - `scripts/draft_rule.py`: Claude drafts a rule's `policy.rego` from its
   `rule.yaml` without seeing the tests. `draft` writes the file only when
-  every human-written test passes; `eval` scores drafts of the existing rules
-  on their own tests. Drafts run in an OPA sandbox with no network.
+  every human-written test of `result` passes; `eval` scores drafts of the
+  existing rules on their own tests. Drafts run under OPA capabilities with
+  no network.
+
+### Changed
+
+- Four tests that checked both `result` and the `currentConfiguration` text
+  are split into one test of each, so the drafting eval can score behavior
+  apart from wording. 195 tests, up from 191.
 
 ## [0.2.0] - 2026-10-17
 

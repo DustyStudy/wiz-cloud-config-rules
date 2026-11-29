@@ -68,8 +68,11 @@ test_policy_absent_message if {
 	wiz.currentConfiguration == "Bucket policy is missing." with input as {"Name": "b"}
 }
 
-test_malformed_policy_fails_with_message if {
+test_malformed_policy_fails if {
 	wiz.result == "fail" with input as {"Name": "b", "Policy": "{not json"}
+}
+
+test_malformed_policy_message if {
 	wiz.currentConfiguration == "Bucket policy could not be parsed." with input as {"Name": "b", "Policy": "{not json"}
 }
 

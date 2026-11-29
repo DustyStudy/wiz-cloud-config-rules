@@ -153,31 +153,75 @@ class SandboxTest(unittest.TestCase):
         self.assertIn("rules with all behavior tests passing: 1/1", out.getvalue())
         self.assertIn("not scored", out.getvalue())
 
-    def test_fallback_model_reply_is_an_error_and_its_tokens_count(self):
+    def test_refusal_is_an_error_its_tokens_count_and_there_is_no_fallback(self):
         calls = []
 
         def create(**kwargs):
             calls.append(kwargs)
             return types.SimpleNamespace(
-                model="claude-opus-5-5",
-                stop_reason="end_turn",
+                stop_reason="refusal" if kwargs["model"] == MODEL else "end_turn",
                 usage=types.SimpleNamespace(input_tokens=700, output_tokens=70),
                 content=[types.SimpleNamespace(type="text", text='{"policy": "package wiz"}')],
             )
 
-        client = types.SimpleNamespace(beta=types.SimpleNamespace(messages=types.SimpleNamespace(create=create)))
+        client = types.SimpleNamespace(messages=types.SimpleNamespace(create=create))
         fake = types.SimpleNamespace(Anthropic=lambda **_: client)
         with mock.patch.dict(sys.modules, {"anthropic": fake}):
             result = dr.attempt(EBS, self.plan, MODEL, dr.ask_claude, self.caps)
             self.assertEqual(dr.ask_claude("s", "u", "claude-opus-5-5"), ("package wiz", (700, 70)))
-            with self.assertRaises(dr.ReplyError):
-                dr.ask_claude("s", "u", "claude-haiku-5-5")
-        self.assertIn("answered by claude-opus-5-5, not claude-sonnet-5-5", result.error)
-        self.assertEqual((result.usage, result.passed), ((700, 70), set()))
-        self.assertEqual(calls[0]["fallbacks"], "default")
-        self.assertNotIn("thinking", calls[0])
-        self.assertNotIn("fallbacks", calls[2])  # Haiku has no server-side fallback
-        self.assertNotIn("betas", calls[2])
+        self.assertIn("refusal", result.error)
+        self.assertEqual((result.usage, result.passed, result.problem), ((700, 70), set(), ""))
+        for call in calls:
+            self.assertFalse({"betas", "fallbacks", "thinking"} & call.keys())
+
+    def test_draft_that_breaks_the_scorer_scores_zero_of_n(self):
+        deep = "package wiz\nresult := " + "[" * 500 + "0" + "]" * 500
+        result = dr.attempt(EBS, self.plan, MODEL, stub(lambda _: deep), self.caps)
+        self.assertEqual(result.error, "")
+        self.assertTrue(result.problem)
+        self.assertEqual(result.behavior, (0, len(self.plan) - result.count("wording")[1]))
+        self.assertIn("behavior 0/", result.line())
+
+    def test_local_failure_while_scoring_is_an_error_not_a_zero(self):
+        with mock.patch.object(dr, "score", side_effect=OSError("disk full")):
+            result = dr.attempt(EBS, self.plan, MODEL, stub(human), self.caps)
+        self.assertIn("disk full", result.error)
+        self.assertEqual(result.problem, "")
+
+    def test_eval_exits_2_when_a_rule_was_not_scored(self):
+        def flaky(system, user, model):
+            if f"id: {EBS}\n" in user:
+                raise RuntimeError("connection reset")
+            return stub(human)(system, user, model)
+
+        for ask, code in ((flaky, 2), (stub(human), 0)):
+            with mock.patch.object(dr, "ask_claude", ask), redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(dr.main(["eval", EBS, "s3-versioning-enabled"]), code)
+            self.assertIn("s3-versioning-enabled  behavior", out.getvalue())
+            self.assertIn("behavior tests passed", out.getvalue())
+
+    def test_growth_builtins_are_blocked(self):
+        import json
+
+        names = {b["name"] for b in json.loads(self.caps.read_text(encoding="utf-8"))["builtins"]}
+        self.assertFalse(names & dr.BLOCKED)
+        self.assertIn("sprintf", names)
+        for call in ("numbers.range(0, 3)", "bits.lsh(1, 3)", "format_int(3, 2)"):
+            passed, clean, problem, _ = self.score(human(EBS) + f"\nx := {call}\n")
+            self.assertEqual((passed, clean), (set(), False), call)
+            self.assertIn("undefined function", problem)
+
+    def test_plan_refuses_mixed_and_empty_test_files(self):
+        head = "package wiz_test\n\nimport future.keywords.if\n\nimport data.wiz\n\n"
+        mixed = 'test_both if {\n\twiz.result == "fail"\n\twiz.currentConfiguration == "x"\n}\n'
+        for body, message in ((mixed, "test_both"), ("helper := 1\n", "no tests")):
+            path = Path(self.tmp.name, "mixed_test.rego")
+            path.write_text(head + body, encoding="utf-8")
+            with self.assertRaises(dr.SetupError) as caught:
+                dr.plan_tests(path)
+            self.assertIn(message, str(caught.exception))
+        for rule_id in ALL:  # no test in the repository mixes the two
+            dr.plan_tests(dr.RULES / rule_id / "policy_test.rego")
 
 
 @unittest.skipUnless(dr.OPA, "opa is not installed: the sandbox tests need the real binary")
@@ -206,7 +250,37 @@ class DraftModeTest(unittest.TestCase):
         self.assertEqual(self.target.read_bytes(), self.policy.encode())
         self.assertEqual(sorted(p.name for p in self.target.parent.iterdir()), ["policy.rego", "policy_test.rego", "rule.yaml"])
 
-    def test_writes_nothing_when_a_test_fails(self):
+    def test_writes_when_only_wording_tests_fail(self):
+        reworded = self.policy.replace("EBS volume is not encrypted.", "Volume lacks encryption.")
+        self.assertNotEqual(reworded, self.policy)
+        code, out = self.draft(reworded)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.target.read_bytes(), reworded.encode())
+        self.assertIn("failing wording tests: test_unencrypted_message", out)
+        self.assertIn("check-rules.sh will fail until", out)
+
+    def test_refuses_test_files_that_cannot_judge_behavior(self):
+        tests = self.rules / EBS / "policy_test.rego"
+        head = "package wiz_test\n\nimport future.keywords.if\n\nimport data.wiz\n\n"
+        wording = 'test_message if {\n\twiz.currentConfiguration == "x" with input as {}\n}\n'
+        asked = []
+        for body in (wording, "helper := 1\n"):
+            tests.write_text(head + body, encoding="utf-8")
+            with self.assertRaises(dr.SetupError):
+                dr.draft_rule(EBS, MODEL, lambda *a: asked.append(a))
+        self.assertEqual(asked, [])  # refused before Claude is called
+        self.assertFalse(self.target.exists())
+
+    def test_target_that_appears_while_drafting_is_left_alone(self):
+        def ask(system, user, model):
+            self.target.write_text("mine\n", encoding="utf-8")
+            return self.policy, (1, 1)
+
+        with self.assertRaises(dr.SetupError), redirect_stdout(io.StringIO()):
+            dr.draft_rule(EBS, MODEL, ask)
+        self.assertEqual(self.target.read_text(encoding="utf-8"), "mine\n")
+
+    def test_writes_nothing_when_a_behavior_test_fails(self):
         code, out = self.draft('package wiz\n\nresult := "pass"\n')
         self.assertEqual(code, 1)
         self.assertFalse(self.target.exists())

@@ -4,12 +4,14 @@
   draft_rule.py eval [--model M] [rule-id ...]   draft every existing rule into a temp dir and
                                                  run that rule's own tests against the draft
   draft_rule.py draft <rule-id> [--model M]      write policy.rego for a folder that has rule.yaml
-                                                 and policy_test.rego, only if every test passes
+                                                 and policy_test.rego, only if the draft is clean
+                                                 and every behavior test passes
 
 Claude sees rule.yaml, the conventions and one other rule's policy.rego. It never sees a test file.
 The draft is model output and is treated as hostile code: OPA runs it in a temp dir that holds
 only the draft and a copy of the test file, with a reduced environment and a capabilities file
-that has no network, no non-deterministic built-ins and no printing.
+that has no network, no non-deterministic built-ins and no printing. These are OPA's own limits,
+not an OS sandbox, and memory use is not capped.
 """
 
 from __future__ import annotations
@@ -76,8 +78,22 @@ BLOCKED = {
     "internal.print",
     "providers.aws.sign_req",
     "rego.parse_module",
+    # Huge output from tiny input. No rule or test here uses them. sprintf, concat and arithmetic
+    # can also be made to grow and cannot be removed: memory is not capped.
     "net.cidr_expand",
+    "numbers.range",
+    "numbers.range_step",
+    "strings.render_template",
+    "graph.reachable_paths",
+    "format_int",
+    "bits.and",
+    "bits.lsh",
+    "bits.negate",
+    "bits.or",
+    "bits.rsh",
+    "bits.xor",
 }
+OPA_LOCK = threading.Lock()  # one draft in OPA at a time, so drafts cannot add up their memory
 DATA = {"type": "var", "value": "data"}
 WIZ_RESULT = {"type": "ref", "value": [{"type": "var", "value": "wiz"}, {"type": "string", "value": "result"}]}
 EQUAL = {"type": "ref", "value": [{"type": "var", "value": "equal"}]}
@@ -180,7 +196,7 @@ def first_line(text: str) -> str:
 
 def plan_tests(test_file: Path) -> dict[str, str]:
     """Each human test's kind: "wording" (asserts message text), "fail" (its only result
-    comparison is `wiz.result == "fail"`) or "other"."""
+    comparison is `wiz.result == "fail"`) or "other". A test may not be both wording and behavior."""
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copyfile(test_file, Path(tmp) / "policy_test.rego")
         ast = parse(Path(tmp), "policy_test.rego")
@@ -199,9 +215,13 @@ def plan_tests(test_file: Path) -> dict[str, str]:
                 expected |= {json.dumps(t["value"]) for t in terms[1:] if t != WIZ_RESULT}
                 expected |= {"negated"} if expr.get("negated") else set()
         if strings & {"currentConfiguration", "expectedConfiguration"}:
+            if expected:  # a draft cannot guess the wording, so this would hide the behavior
+                raise SetupError(f"{test_file}: {name} checks wiz.result and message text; split it")
             plan[name] = "wording"
         else:
             plan[name] = "fail" if expected == {'"fail"'} else "other"
+    if not plan:
+        raise SetupError(f"{test_file} has no tests")
     return plan
 
 
@@ -278,23 +298,15 @@ def ask_claude(system: str, user: str, model: str) -> tuple[str, tuple[int, int]
     """One request; returns (policy text, (input tokens, output tokens))."""
     import anthropic  # scripts/requirements.txt; nothing else in this file needs it
 
-    # A policy decline is retried on a fallback model inside the same call. Haiku has none.
-    fallback = (
-        {}
-        if model.startswith("claude-haiku")
-        else {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
-    )
-    response = anthropic.Anthropic(timeout=300, max_retries=2).beta.messages.create(
+    # No server-side fallback: the score must belong to the named model, so a refusal is an error.
+    response = anthropic.Anthropic(timeout=300, max_retries=2).messages.create(
         model=model,
         max_tokens=16000,
         system=system,
         output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
         messages=[{"role": "user", "content": user}],
-        **fallback,
     )
     usage = (response.usage.input_tokens, response.usage.output_tokens)
-    if not response.model.startswith(model):  # an alias may come back as a dated ID
-        raise ReplyError(f"answered by {response.model}, not {model}", usage)
     if response.stop_reason != "end_turn":
         raise ReplyError(f"Claude stopped with {response.stop_reason}", usage)
     try:
@@ -315,8 +327,8 @@ class Result:
     plan: dict[str, str]  # human test name -> "wording" | "fail" | "other"
     passed: set[str] = field(default_factory=set)
     clean: bool = False
-    problem: str = ""  # the draft was rejected or did not compile: it scores 0
-    error: str = ""  # no draft from the requested model: not scored
+    problem: str = ""  # a draft arrived but was rejected or could not be scored: it scores 0
+    error: str = ""  # no draft arrived, or this machine failed: not scored
     usage: tuple[int, int] = (0, 0)
     text: str = ""
 
@@ -347,12 +359,20 @@ def attempt(rule_id: str, plan: dict[str, str], model: str, ask, caps: Path) -> 
     result = Result(rule_id, plan)
     try:
         draft, result.usage = ask(*build_prompt(rule_id), model)
-        result.passed, result.clean, result.problem, result.text = score(
-            draft, RULES / rule_id / "policy_test.rego", plan, caps
-        )
     except Exception as exc:  # noqa: BLE001 - one failed rule must not lose the rest
         result.usage = getattr(exc, "usage", result.usage)  # a rejected reply was still paid for
         result.error = first_line(f"{type(exc).__name__}: {exc}")
+        return result
+    result.text = draft
+    try:
+        with OPA_LOCK:
+            result.passed, result.clean, result.problem, result.text = score(
+                draft, RULES / rule_id / "policy_test.rego", plan, caps
+            )
+    except (OSError, SetupError) as exc:  # this machine, not the draft
+        result.error = first_line(f"{type(exc).__name__}: {exc}")
+    except Exception as exc:  # noqa: BLE001 - a draft that breaks the scorer (RecursionError) scores 0
+        result.problem = first_line(f"could not be scored: {type(exc).__name__}: {exc}")
     return result
 
 
@@ -392,7 +412,7 @@ def report(results: list[Result], model: str) -> None:
     print(f"missed misconfigurations (a test expects fail, the draft did not): {sum(r.missed for r in scored)}")
     print(f"drafts clean in strict and v0-compatible mode: {sum(r.clean for r in scored)}/{len(scored)}")
     if len(scored) < len(results):
-        print(f"not scored (no draft from {model}): {len(results) - len(scored)}")
+        print(f"not scored (no draft, or a local error): {len(results) - len(scored)}")
     print(spend(results, model))
 
 
@@ -406,23 +426,36 @@ def draft_rule(rule_id: str, model: str, ask=ask_claude) -> int:
             raise SetupError(f"{folder / name} is missing: write rule.yaml and the tests first")
     with tempfile.TemporaryDirectory() as tmp:
         caps = write_capabilities(Path(tmp))
-        result = attempt(rule_id, plan_tests(folder / "policy_test.rego"), model, ask, caps)
+        plan = plan_tests(folder / "policy_test.rego")
+        if set(plan.values()) == {"wording"}:
+            raise SetupError(f"{folder / 'policy_test.rego'} has no test of wiz.result to judge a draft by")
+        result = attempt(rule_id, plan, model, ask, caps)
     print(result.line())
     print(spend([result], model))
-    failing = sorted(set(result.plan) - result.passed)
-    if result.error or result.problem or not result.clean or failing:
+    failing = {"behavior": [], "wording": []}
+    for name, kind in sorted(result.plan.items()):
+        if name not in result.passed:
+            failing["wording" if kind == "wording" else "behavior"].append(name)
+    if result.error or result.problem or not result.clean or failing["behavior"]:
         if result.text:
-            print("failing tests: " + (", ".join(failing) or "none"))
+            print("failing behavior tests: " + (", ".join(failing["behavior"]) or "none"))
             print("policy.rego was not written. The draft:\n")
             print(result.text)
         return 1
-    partial = folder / "policy.rego.tmp"
-    partial.write_text(result.text, encoding="utf-8", newline="\n")
-    if target.exists():  # appeared while Claude was drafting
-        partial.unlink()
-        raise SetupError(f"{target} already exists")
-    os.replace(partial, target)
+    try:
+        handle = open(target, "x", encoding="utf-8", newline="\n")  # never replaces a file
+    except FileExistsError:
+        raise SetupError(f"{target} appeared while Claude was drafting; it was left alone") from None
+    try:
+        with handle:
+            handle.write(result.text)
+    except BaseException:
+        target.unlink(missing_ok=True)  # only the file this call created
+        raise
     print(f"wrote {target}")
+    if failing["wording"]:
+        print("failing wording tests: " + ", ".join(failing["wording"]))
+        print("./scripts/check-rules.sh will fail until the message text in policy.rego matches them.")
     print("It is unreviewed model output: read it, then run ./scripts/check-rules.sh.")
     return 0
 
@@ -442,9 +475,10 @@ def main(argv: list[str] | None = None) -> int:
             if not re.fullmatch(r"[a-z0-9-]+", rule_id) or not (RULES / rule_id).is_dir():
                 raise SetupError(f"no rule folder {RULES / rule_id}")
         if args.command == "draft":
-            return draft_rule(rules[0], args.model)
-        report(evaluate(rules, args.model), args.model)
-        return 0
+            return draft_rule(rules[0], args.model, ask_claude)
+        results = evaluate(rules, args.model, ask_claude)
+        report(results, args.model)
+        return 2 if any(r.error for r in results) else 0
     except SetupError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
