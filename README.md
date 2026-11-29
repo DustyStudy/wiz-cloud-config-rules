@@ -203,7 +203,26 @@ python scripts/draft_rule.py draft <id>
 
 # Measure: draft each existing rule again and run its own tests on the draft.
 python scripts/draft_rule.py eval [--model claude-opus-5-5] [<id> ...]
+
+# Measure on rules kept outside this repository, three times, keeping the drafts.
+python scripts/draft_rule.py eval --rules ../held-out/rules --runs 3 --save ../held-out/results
 ```
+
+- A saveable draft is one `draft` would write: it passes `opa check` in both
+  modes and every behavior test. `eval --runs N` (1 to 10) drafts each rule N
+  times and reports, per rule, how many runs were saveable, then the totals
+  and the cost per saveable draft.
+- `eval --rules DIR` takes each `<id>/rule.yaml`, `policy_test.rego` and
+  baseline `policy.rego` from `DIR`. Claude is sent the `rule.yaml` text and
+  the style example from this repository, never a path. Write a held-out set
+  and fix it (commit or tag it) before the first draft: a `rule.yaml` or test
+  changed after seeing a draft is no longer a blind measure.
+- `eval --save DIR` writes each draft to `DIR/<model>/run<k>/<id>.rego` and
+  the per-test results to `DIR/<model>/results.json`, and refuses to start if
+  `DIR/<model>` exists. The drafts are unreviewed model output kept as data
+  for audit: do not load them.
+- A draft that is not clean is listed with the first error of each failing
+  `opa check` mode.
 
 - `draft` writes `policy.rego` only when every behavior test (a test of
   `result`) passes and the draft passes `opa check` in strict and

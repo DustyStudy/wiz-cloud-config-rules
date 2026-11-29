@@ -1,6 +1,8 @@
 """Tests for draft_rule.py. Claude is stubbed; OPA is real, because the sandbox is the point."""
 
+import hashlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -18,6 +20,24 @@ import draft_rule as dr  # noqa: E402
 MODEL = "claude-sonnet-5-5"
 ALL = sorted(p.name for p in dr.RULES.iterdir() if p.is_dir())
 EBS = "ebs-volume-encrypted"
+ALWAYS_PASS = 'package wiz\n\nresult := "pass"\n'
+# sha256 of SYSTEM + the user prompt, taken from the code at 01b5f46. Eval scores are only
+# comparable while these hold: update one only for a deliberate change to the prompt or a rule.yaml.
+PROMPTS = {
+    "cloudtrail-integrity": "5ed59322652a926430b576a5f5bf5941852ebedcc4793a163a822680ec050cb4",
+    "cloudwatch-log-group-retention-kms": "4481c604017f16d559e6f6a47ab045e01f81edc8bcfef70f0f69140e3969142a",
+    "ebs-volume-encrypted": "bd00ca19699082030f7529accf910e2288e05a3cf6195bdd241c03d3ac69a119",
+    "ec2-imdsv2-required": "b8ca3b270694e285f8c41450bd26546bae0d3d2ef34e27716dec9181f4974606",
+    "iam-github-oidc-trust-pinned": "f967a7f1f7efef18db5c506ff43fde62e1ed98575fd4dc52971aea59d52af3e8",
+    "kms-cmk-rotation": "074ca2a7d349845fc7809d88612c33ff8020188ac748325be8604c94df045f1d",
+    "rds-encrypted-not-public": "d649c342844d8ac9d2baa2262bfba90875b94e460598a6f71c6b0815c8b1da47",
+    "s3-block-public-access": "5fc436d2605516a11eebcec5be6665e1da76e59ad73d2a313dba2e69e3a46446",
+    "s3-default-encryption-cmk": "23fb9a3a9993a1da108cac860f57dc2a0622a94d148820ef19caef933893213d",
+    "s3-deny-insecure-transport": "9c346e882a8414ec272d2bf4280bb196df7740f7cd634b6d8247aeed25e187a8",
+    "s3-server-access-logging": "9b765922622cd2bcbd83f25788a9c7b6c6123e4469b67e4bd74924e39ec4bb78",
+    "s3-versioning-enabled": "5da1a90d4238809496f9ca7c9b681d4e69b373100ad27c53886014edd5fa4d2d",
+    "sg-no-public-management-ports": "60a7351b7f73d494762d8e9dc6d65b9d5939f798693984e8fd92527b515f8c9c",
+}
 
 
 def human(rule_id):
@@ -47,6 +67,52 @@ class PromptTest(unittest.TestCase):
             self.assertNotIn(human(rule_id), prompt)
             self.assertNotIn("| Rule | Fails when", prompt)  # the README table gives answers away
             self.assertNotIn("arn:aws:iam", prompt)
+
+    def test_prompts_of_the_default_rules_are_pinned(self):
+        self.assertLessEqual(set(PROMPTS), set(ALL))
+        for rule_id, digest in PROMPTS.items():
+            prompt = "".join(dr.build_prompt(rule_id)).encode()
+            self.assertEqual(hashlib.sha256(prompt).hexdigest(), digest, rule_id)
+
+    def test_terminal_text_has_no_control_characters(self):
+        nasty = "a\x1b[2Jb\u202ec\rd\x07e\x00"
+        self.assertEqual(dr.printable(nasty + "\n\tz"), "a[2Jbcdez")
+        self.assertEqual(dr.printable("a\x1b\n\tz\r", keep="\n\t"), "a\n\tz")
+        plan = {"test_x_fails": "fail"}
+        shown = [
+            dr.Result("r", plan, error=nasty).line(),
+            dr.Result("r", plan, problem=nasty).line(),
+            dr.Result("r", plan, unclean=[f"not clean (--strict): {nasty}", "second\x1b"]).line(),
+        ]
+        for line in shown:
+            self.assertIn("a[2Jbcde", line)
+            self.assertFalse([c for c in line if not c.isprintable() and c != "\n"], line)
+        self.assertEqual(shown[2].splitlines()[1:], ["    not clean (--strict): a[2Jbcde", "    second"])
+
+    def test_report_adds_up_runs_without_a_saveable_draft(self):
+        plan = {"test_a_fails": "fail", "test_b_passes": "other", "test_message": "wording"}
+        results = [
+            dr.Result("r", plan, passed={"test_b_passes"}, clean=True, usage=(100, 10), run=1),
+            dr.Result("r", plan, passed=set(plan), usage=(100, 10), run=2),  # passes, not clean
+            dr.Result("r", plan, error="RuntimeError: x", run=3),
+        ]
+        self.assertEqual([r.saveable for r in results], [False, False, False])
+        self.assertTrue(dr.Result("r", plan, passed=set(plan) - {"test_message"}, clean=True).saveable)
+        self.assertFalse(dr.Result("r", {"test_message": "wording"}, passed={"test_message"}, clean=True).saveable)
+        with redirect_stdout(io.StringIO()) as out:
+            dr.report(results, MODEL)
+        for text in (
+            "run 1/3\n",
+            "\nrun 3/3\nr  error: ",
+            "    r  saveable 0/3\n",
+            "saveable drafts (clean, every behavior test passing): 0/3\n",
+            "behavior tests passed: 3/4\n",
+            "the draft did not): 1\n",
+            "not scored (no draft, or a local error): 1\n",
+            "200 input + 20 output tokens",
+            "cost per saveable draft: n/a\n",
+        ):
+            self.assertIn(text, out.getvalue())
 
 
 @unittest.skipUnless(dr.OPA, "opa is not installed: the sandbox tests need the real binary")
@@ -134,6 +200,23 @@ class SandboxTest(unittest.TestCase):
             self.assertLessEqual({k.upper() for k in call.kwargs["env"]}, dr.KEEP_ENV)
             self.assertIsInstance(call.args[0], list)
             self.assertNotIn("shell", call.kwargs)
+
+    def test_why_a_draft_is_not_clean_is_kept_per_mode_and_cannot_carry_escapes(self):
+        strict = human(EBS).replace("\ndefault result", '\nhelper(unused, other) := "x"\n\ndefault result', 1)
+        v0 = 'package wiz\n\nresult := "fail" if not input.Encrypted == true\n\ndefault result := "pass"\n'
+        for draft, modes in ((strict, ["--strict"]), (v0, ["--v0-compatible"])):
+            result = dr.attempt(EBS, self.plan, MODEL, stub(lambda _: draft), self.caps)
+            self.assertEqual((result.problem, result.clean, result.saveable), ("", False, False))
+            self.assertEqual([why.split(": ")[0] for why in result.unclean], [f"not clean ({m})" for m in modes])
+            for why in result.unclean:  # an error, not the "2 errors occurred:" count above it
+                self.assertRegex(why, r"^not clean \(--[a-z0-9-]+\): policy\.rego:\d+: rego_\w+_error: ")
+            self.assertEqual(result.line().splitlines()[1:], [f"    {why}" for why in result.unclean])
+        # The model picks the import path that the rejection quotes: here with a bidi override.
+        hidden = human(EBS) + '\nimport data["\u202egone"]\n'
+        result = dr.attempt(EBS, self.plan, MODEL, stub(lambda _: hidden), self.caps)
+        self.assertIn("\u202egone", result.problem)
+        self.assertIn("rejected: imports data.gone", result.line())
+        self.assertTrue(result.line().isprintable())
 
     def test_wording_and_behavior_tests_are_told_apart(self):
         plan = dr.plan_tests(dr.RULES / "kms-cmk-rotation" / "policy_test.rego")
@@ -287,17 +370,20 @@ class DraftModeTest(unittest.TestCase):
         self.assertEqual(self.target.read_text(encoding="utf-8"), "mine\n")
 
     def test_writes_nothing_when_a_behavior_test_fails(self):
-        code, out = self.draft('package wiz\n\nresult := "pass"\n')
+        code, out = self.draft(ALWAYS_PASS + "\n# \x1b[2J\u202ehidden\tkept\n")
         self.assertEqual(code, 1)
         self.assertFalse(self.target.exists())
         self.assertIn("test_absent_fails", out)
-        self.assertIn('result := "pass"', out)
+        self.assertIn('result := "pass"\n', out)
+        self.assertIn("# [2Jhidden\tkept\n", out)  # the printed draft cannot drive the terminal
+        self.assertFalse([c for c in out if not c.isprintable() and c not in "\n\t"])
 
     def test_writes_nothing_when_not_clean(self):
         unused = self.policy.replace("\ndefault result", '\nhelper(unused) := "x"\n\ndefault result', 1)
         code, out = self.draft(unused)
         self.assertEqual(code, 1, out)
-        self.assertIn("not clean", out)
+        self.assertIn("  not clean\n    not clean (--strict): policy.rego:", out)
+        self.assertIn("unused argument", out)
         self.assertFalse(self.target.exists())
 
     def test_never_overwrites(self):
@@ -306,6 +392,129 @@ class DraftModeTest(unittest.TestCase):
             self.draft(self.policy)
         self.assertEqual(self.target.read_text(encoding="utf-8"), "mine\n")
         self.assertEqual(dr.main(["draft", "no-such-rule"]), 2)
+
+
+@unittest.skipUnless(dr.OPA, "opa is not installed: the sandbox tests need the real binary")
+class HeldOutEvalTest(unittest.TestCase):
+    """eval --rules on a folder outside the repository, with --runs and --save."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.held = Path(tmp.name, "held out")
+        self.out = Path(tmp.name, "saved")
+        self.assertNotIn(dr.ROOT, self.held.resolve().parents)
+        # Rule "held-out" is the EBS rule under a new id, with one test the repository lacks.
+        for rule_id, source in (("held-out", EBS), (dr.EXAMPLE, dr.EXAMPLE)):
+            shutil.copytree(dr.RULES / source, self.held / rule_id)
+        rule_yaml = self.held / "held-out" / "rule.yaml"
+        text = rule_yaml.read_text(encoding="utf-8").replace(f"id: {EBS}\n", "id: held-out\n")
+        rule_yaml.write_text(text + "# HELD-OUT-MARKER\n", encoding="utf-8")
+        with open(self.held / "held-out" / "policy_test.rego", "a", encoding="utf-8") as tests:
+            tests.write('\ntest_held_out_only_fails if {\n\twiz.result == "fail" with input as {"Encrypted": "yes"}\n}\n')
+        self.prompts = []
+
+    def run_eval(self, policy, *args):
+        def ask(system, user, model):
+            self.prompts.append(system + user)
+            return stub(policy)(system, user, model)
+
+        with mock.patch.object(dr, "ask_claude", ask), redirect_stdout(io.StringIO()) as out:
+            with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+                code = dr.main(["eval", "--rules", str(self.held), *args])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_scores_rules_from_the_folder_and_saves_every_run(self):
+        policies = {"held-out": human(EBS), dr.EXAMPLE: human(dr.EXAMPLE)}
+        code, out, err = self.run_eval(policies.get, "--runs", "2", "--save", str(self.out))
+        self.assertEqual((code, err), (0, ""), out)
+        # The prompt: the folder's rule.yaml, this repository's example, no path of the folder.
+        self.assertEqual(len(self.prompts), 4)
+        for prompt in self.prompts:
+            held = "id: held-out\n" in prompt
+            self.assertEqual("# HELD-OUT-MARKER\n" in prompt, held)
+            example = dr.EXAMPLE if held else dr.EXAMPLE_FOR_EXAMPLE
+            self.assertIn(f"another rule ({example}):\n<example>\n{human(example)}</example>", prompt)
+            self.assertTrue(prompt.startswith(dr.SYSTEM))
+            for part in (str(self.held), self.held.as_posix(), self.held.name, self.held.parent.name, "policy_test"):
+                self.assertNotIn(part, prompt)
+        for text in (
+            "run 1/2\nheld-out  behavior",
+            "\nrun 2/2\nheld-out  behavior",
+            "    held-out  saveable 2/2\n",
+            f"    {dr.EXAMPLE}  saveable 2/2\n",
+            "saveable drafts (clean, every behavior test passing): 4/4\n",
+            "drafts with all behavior tests passing: 4/4\n",
+            "400 input + 40 output tokens, estimated $0.00\n",
+            "cost per saveable draft: $0.0003\n",
+        ):
+            self.assertIn(text, out)
+        saved = self.out / MODEL
+        files = sorted(p.relative_to(saved).as_posix() for p in saved.rglob("*") if p.is_file())
+        expected = [f"run{k}/{rule}.rego" for k in (1, 2) for rule in ("held-out", dr.EXAMPLE)]
+        self.assertEqual(files, sorted(["results.json", *expected]))
+        self.assertEqual((saved / "run2" / "held-out.rego").read_bytes(), human(EBS).encode())
+        data = json.loads((saved / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["model"], MODEL)
+        order = [(k, rule) for k in (1, 2) for rule in ("held-out", dr.EXAMPLE)]
+        self.assertEqual([(r["run"], r["rule"]) for r in data["results"]], order)
+        row = data["results"][2]
+        self.assertEqual(
+            {k: row[k] for k in ("saveable", "clean", "unclean", "problem", "error", "usage")},
+            {"saveable": True, "clean": True, "unclean": [], "problem": "", "error": "", "usage": {"input": 100, "output": 10}},
+        )
+        # The folder's test file was the one that ran, not the repository's.
+        self.assertEqual(row["tests"]["test_held_out_only_fails"], {"kind": "fail", "passed": True})
+        self.assertEqual(row["tests"]["test_unencrypted_message"], {"kind": "wording", "passed": True})
+        self.assertEqual(len(row["tests"]), len(dr.plan_tests(dr.RULES / EBS / "policy_test.rego")) + 1)
+
+    def test_runs_are_added_up_and_an_unscored_draft_exits_2(self):
+        turn = iter(range(3))
+
+        def policy(_):
+            n = next(turn)  # which run gets which draft does not matter to the totals
+            if n == 2:
+                raise RuntimeError("connection reset")
+            return human(EBS) if n else ALWAYS_PASS
+
+        code, out, _ = self.run_eval(policy, "--runs", "3", "--save", str(self.out), "held-out")
+        self.assertEqual(code, 2, out)
+        missed = sum(kind == "fail" for kind in dr.plan_tests(self.held / "held-out" / "policy_test.rego").values())
+        for text in (
+            "run 3/3\n",
+            "    held-out  saveable 1/3\n",
+            "saveable drafts (clean, every behavior test passing): 1/3\n",
+            "drafts with all behavior tests passing: 1/2\n",
+            f"the draft did not): {missed}\n",
+            "not scored (no draft, or a local error): 1\n",
+            "200 input + 20 output tokens",
+            "cost per saveable draft: $0.0006\n",
+        ):
+            self.assertIn(text, out)
+        self.assertEqual(out.count("    missed: test_held_out_only_fails\n"), 1)
+        rows = json.loads((self.out / MODEL / "results.json").read_text(encoding="utf-8"))["results"]
+        self.assertEqual(sorted((r["saveable"], bool(r["error"])) for r in rows), [(False, False), (False, True), (True, False)])
+        self.assertEqual(len(list((self.out / MODEL).rglob("*.rego"))), 2)  # the failed request left no draft
+
+    def test_save_refuses_an_existing_folder_before_any_request(self):
+        (self.out / MODEL).mkdir(parents=True)
+        code, out, err = self.run_eval(human, "--save", str(self.out))
+        self.assertEqual((code, out, self.prompts), (2, "", []))
+        self.assertIn("already exists", err)
+        self.assertEqual(list((self.out / MODEL).iterdir()), [])
+
+    def test_a_baseline_that_fails_in_the_folder_stops_before_any_request(self):
+        (self.held / "held-out" / "policy.rego").write_text(ALWAYS_PASS, encoding="utf-8")
+        code, out, err = self.run_eval(human, "--save", str(self.out))
+        self.assertEqual((code, out, self.prompts), (2, "", []))
+        self.assertIn("baseline: held-out's own policy does not pass", err)
+        self.assertIn("test_held_out_only_fails", err)
+        self.assertFalse((self.out / MODEL).exists())  # a later run is not refused for it
+        for args in (["--runs", "0"], ["--runs", "11"], ["--runs", "2", "--no-such"]):
+            with self.assertRaises(SystemExit), mock.patch("sys.stderr", new_callable=io.StringIO):
+                dr.main(["eval", *args])
+        with self.assertRaises(SystemExit), mock.patch("sys.stderr", new_callable=io.StringIO):
+            dr.main(["draft", "--rules", str(self.held), "held-out"])  # eval only
 
 
 if __name__ == "__main__":

@@ -3,6 +3,10 @@
 
   draft_rule.py eval [--model M] [rule-id ...]   draft every existing rule into a temp dir and
                                                  run that rule's own tests against the draft
+      --rules DIR   take <id>/rule.yaml, policy_test.rego and the baseline policy.rego from DIR,
+                    for example a held-out set kept outside this repository
+      --runs N      draft every rule N times (1..10) and add the runs up
+      --save DIR    keep each draft and a results.json under DIR/<model>/ to audit
   draft_rule.py draft <rule-id> [--model M]      write policy.rego for a folder that has rule.yaml
                                                  and policy_test.rego, only if the draft is clean
                                                  and every behavior test passes
@@ -202,6 +206,11 @@ def first_line(text: str) -> str:
     return (text.strip().splitlines() or [""])[0][:300]
 
 
+def printable(text: str, keep: str = "") -> str:
+    """Model-derived text for the terminal: no escape sequences, bidi overrides or other controls."""
+    return "".join(c for c in text if c.isprintable() or c in keep)
+
+
 def plan_tests(test_file: Path) -> dict[str, str]:
     """Each human test's kind: "wording" (asserts message text), "fail" (its only result
     comparison is `wiz.result == "fail"`) or "other". A test may not be both wording and behavior."""
@@ -251,8 +260,12 @@ def vet(ast: dict) -> str:
     return ""
 
 
-def score(draft: str, test_file: Path, plan: dict[str, str], caps: Path) -> tuple[set[str], bool, str, str]:
-    """(human tests passed, clean, why it scored nothing, the draft after opa fmt)."""
+def score(
+    draft: str, test_file: Path, plan: dict[str, str], caps: Path, unclean: list[str] | None = None
+) -> tuple[set[str], bool, str, str]:
+    """(human tests passed, clean, why it scored nothing, the draft after opa fmt).
+    `unclean` collects the first error line of each `opa check` mode that fails."""
+    unclean = [] if unclean is None else unclean
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         (folder / "policy.rego").write_text(draft, encoding="utf-8", newline="\n")
@@ -269,7 +282,12 @@ def score(draft: str, test_file: Path, plan: dict[str, str], caps: Path) -> tupl
         if problem:
             return set(), False, problem, formatted
         files = ["--capabilities", str(caps), "policy.rego", "policy_test.rego"]
-        clean = all(run_opa(["check", mode, *files], folder)[0] == 0 for mode in ("--strict", "--v0-compatible"))
+        for mode in ("--strict", "--v0-compatible"):
+            code, _, err = run_opa(["check", mode, *files], folder)
+            if code:
+                err = re.sub(r"^\d+ errors? occurred[^:\n]*:", "", err.strip())  # the count, not an error
+                unclean.append(f"not clean ({mode}): {first_line(err)}")
+        clean = not unclean
         code, out, err = run_opa(["test", "--format", "json", "--timeout", "5s", *files], folder)
         try:
             reported = json.loads(out)
@@ -291,9 +309,10 @@ def score(draft: str, test_file: Path, plan: dict[str, str], caps: Path) -> tupl
 # --- Claude -----------------------------------------------------------------------------------
 
 
-def build_prompt(rule_id: str) -> tuple[str, str]:
+def build_prompt(rule_id: str, rules: Path | None = None) -> tuple[str, str]:
+    """`rules` is where the rule.yaml is read. The example is always this repository's."""
     example = EXAMPLE_FOR_EXAMPLE if rule_id == EXAMPLE else EXAMPLE
-    rule_yaml = (RULES / rule_id / "rule.yaml").read_text(encoding="utf-8")
+    rule_yaml = ((rules or RULES) / rule_id / "rule.yaml").read_text(encoding="utf-8")
     policy = (RULES / example / "policy.rego").read_text(encoding="utf-8")
     user = (
         f"rule.yaml of the rule to write:\n<rule_yaml>\n{rule_yaml}</rule_yaml>\n\n"
@@ -335,10 +354,12 @@ class Result:
     plan: dict[str, str]  # human test name -> "wording" | "fail" | "other"
     passed: set[str] = field(default_factory=set)
     clean: bool = False
+    unclean: list[str] = field(default_factory=list)  # first error of each failing opa check mode
     problem: str = ""  # a draft arrived but was rejected or could not be scored: it scores 0
     error: str = ""  # no draft arrived, or this machine failed: not scored
     usage: tuple[int, int] = (0, 0)
     text: str = ""
+    run: int = 1
 
     def count(self, *kinds: str) -> tuple[int, int]:
         names = [n for n, kind in self.plan.items() if kind in kinds]
@@ -354,19 +375,28 @@ class Result:
         passed, total = self.count("fail")
         return total - passed
 
+    @property
+    def saveable(self) -> bool:
+        """The gate `draft` writes on: scored, clean, and every behavior test passes."""
+        passed, total = self.behavior
+        return not (self.error or self.problem) and self.clean and 0 < total == passed
+
     def line(self) -> str:
+        """The score, then why the draft is not clean, indented. Safe to print."""
         if self.error:
-            return f"{self.rule}  error: {self.error}"
+            return printable(f"{self.rule}  error: {self.error}")
         status = f"rejected: {self.problem}" if self.problem else "clean" if self.clean else "not clean"
-        return "{}  behavior {}/{}  wording {}/{}  missed {}  {}".format(
+        main = "{}  behavior {}/{}  wording {}/{}  missed {}  {}".format(
             self.rule, *self.behavior, *self.count("wording"), self.missed, status
         )
+        return "\n".join(printable(part) for part in (main, *(f"    {why}" for why in self.unclean)))
 
 
-def attempt(rule_id: str, plan: dict[str, str], model: str, ask, caps: Path) -> Result:
+def attempt(rule_id: str, plan: dict[str, str], model: str, ask, caps: Path, rules: Path | None = None) -> Result:
+    rules = rules or RULES
     result = Result(rule_id, plan)
     try:
-        draft, result.usage = ask(*build_prompt(rule_id), model)
+        draft, result.usage = ask(*build_prompt(rule_id, rules), model)
     except Exception as exc:  # noqa: BLE001 - one failed rule must not lose the rest
         result.usage = getattr(exc, "usage", result.usage)  # a rejected reply was still paid for
         result.error = first_line(f"{type(exc).__name__}: {exc}")
@@ -375,7 +405,7 @@ def attempt(rule_id: str, plan: dict[str, str], model: str, ask, caps: Path) -> 
     try:
         with OPA_LOCK:
             result.passed, result.clean, result.problem, result.text = score(
-                draft, RULES / rule_id / "policy_test.rego", plan, caps
+                draft, rules / rule_id / "policy_test.rego", plan, caps, result.unclean
             )
     except (OSError, SetupError) as exc:  # this machine, not the draft
         result.error = first_line(f"{type(exc).__name__}: {exc}")
@@ -384,31 +414,51 @@ def attempt(rule_id: str, plan: dict[str, str], model: str, ask, caps: Path) -> 
     return result
 
 
-def evaluate(rule_ids: list[str], model: str, ask=ask_claude) -> list[Result]:
+def evaluate(
+    rule_ids: list[str], model: str, ask=ask_claude, rules: Path | None = None, runs: int = 1
+) -> list[Result]:
+    """Every rule drafted `runs` times: run 1's results in rule order, then run 2's."""
+    rules = rules or RULES
+
+    def one(job: tuple[int, str]) -> Result:
+        result = attempt(job[1], plans[job[1]], model, ask, caps, rules)
+        result.run = job[0]
+        return result
+
     with tempfile.TemporaryDirectory() as tmp:
         caps = write_capabilities(Path(tmp))
         plans = {}
         for rule_id in rule_ids:  # the human policy must pass under the same sandbox
-            folder = RULES / rule_id
+            folder = rules / rule_id
             if not (folder / "policy.rego").is_file():
                 raise SetupError(f"{folder} has no policy.rego to compare with: use draft")
             plans[rule_id] = plan_tests(folder / "policy_test.rego")
             human = (folder / "policy.rego").read_text(encoding="utf-8")
-            passed, clean, problem, _ = score(human, folder / "policy_test.rego", plans[rule_id], caps)
+            why: list[str] = []
+            passed, clean, problem, _ = score(human, folder / "policy_test.rego", plans[rule_id], caps, why)
             if problem or not clean or passed != set(plans[rule_id]):
-                raise SetupError(f"baseline: {rule_id}'s own policy does not pass in the sandbox. {problem}")
+                why = "; ".join([problem] if problem else why or sorted(set(plans[rule_id]) - passed))
+                raise SetupError(f"baseline: {rule_id}'s own policy does not pass in the sandbox. {why}")
         with ThreadPoolExecutor(max_workers=4) as pool:
-            return list(pool.map(lambda r: attempt(r, plans[r], model, ask, caps), rule_ids))
+            return list(pool.map(one, [(run, r) for run in range(1, runs + 1) for r in rule_ids]))
+
+
+def cost(results: list[Result], model: str) -> float:
+    tokens = [sum(r.usage[i] for r in results) for i in (0, 1)]
+    return (tokens[0] * PRICES[model][0] + tokens[1] * PRICES[model][1]) / 1e6
 
 
 def spend(results: list[Result], model: str) -> str:
     tokens = [sum(r.usage[i] for r in results) for i in (0, 1)]
-    cost = (tokens[0] * PRICES[model][0] + tokens[1] * PRICES[model][1]) / 1e6
-    return f"{model}: {tokens[0]} input + {tokens[1]} output tokens, estimated ${cost:.2f}"
+    return f"{model}: {tokens[0]} input + {tokens[1]} output tokens, estimated ${cost(results, model):.2f}"
 
 
 def report(results: list[Result], model: str) -> None:
-    for result in results:
+    """Each run's per-rule lines, then the totals over every draft of every run."""
+    runs = max(r.run for r in results)
+    for i, result in enumerate(results):
+        if runs > 1 and (i == 0 or results[i - 1].run != result.run):
+            print(f"{chr(10) if i else ''}run {result.run}/{runs}")
         print(result.line())
         if not (result.error or result.problem):  # a rejected draft fails them all
             for name, kind in sorted(result.plan.items()):
@@ -417,8 +467,15 @@ def report(results: list[Result], model: str) -> None:
     scored = [r for r in results if not r.error]
     behavior = [r.behavior for r in scored]
     wording = [r.count("wording") for r in scored]
+    saveable = sum(r.saveable for r in results)
     print()
-    print(f"rules with all behavior tests passing: {sum(p == t for p, t in behavior)}/{len(scored)}")
+    if runs > 1:
+        print(f"across {runs} runs, per rule:")
+        for rule in dict.fromkeys(r.rule for r in results):
+            print(f"    {rule}  saveable {sum(r.saveable for r in results if r.rule == rule)}/{runs}")
+    print(f"saveable drafts (clean, every behavior test passing): {saveable}/{len(results)}")
+    kind = "drafts" if runs > 1 else "rules"
+    print(f"{kind} with all behavior tests passing: {sum(p == t for p, t in behavior)}/{len(scored)}")
     print(f"behavior tests passed: {sum(p for p, _ in behavior)}/{sum(t for _, t in behavior)}")
     print(f"wording tests passed: {sum(p for p, _ in wording)}/{sum(t for _, t in wording)}")
     print(f"missed misconfigurations (a test expects fail, the draft did not): {sum(r.missed for r in scored)}")
@@ -426,6 +483,34 @@ def report(results: list[Result], model: str) -> None:
     if len(scored) < len(results):
         print(f"not scored (no draft, or a local error): {len(results) - len(scored)}")
     print(spend(results, model))
+    each = f"${cost(results, model) / saveable:.4f}" if saveable else "n/a"
+    print(f"cost per saveable draft: {each}")
+
+
+def save(results: list[Result], model: str, target: Path) -> None:
+    """Drafts and scores to audit later. Model output on disk: data, never loaded by anything."""
+    for r in results:
+        if r.text:
+            path = target / f"run{r.run}" / f"{r.rule}.rego"
+            path.parent.mkdir(exist_ok=True)
+            # A lone surrogate from a JSON escape must not lose the rest of the results.
+            path.write_text(r.text, encoding="utf-8", errors="backslashreplace", newline="\n")
+    rows = [
+        {
+            "run": r.run,
+            "rule": r.rule,
+            "saveable": r.saveable,
+            "clean": r.clean,
+            "unclean": r.unclean,
+            "problem": r.problem,
+            "error": r.error,
+            "usage": {"input": r.usage[0], "output": r.usage[1]},
+            "tests": {name: {"kind": kind, "passed": name in r.passed} for name, kind in sorted(r.plan.items())},
+        }
+        for r in results
+    ]
+    text = json.dumps({"model": model, "results": rows}, indent=2) + "\n"
+    (target / "results.json").write_text(text, encoding="utf-8", newline="\n")
 
 
 def draft_rule(rule_id: str, model: str, ask=ask_claude) -> int:
@@ -448,11 +533,11 @@ def draft_rule(rule_id: str, model: str, ask=ask_claude) -> int:
     for name, kind in sorted(result.plan.items()):
         if name not in result.passed:
             failing["wording" if kind == "wording" else "behavior"].append(name)
-    if result.error or result.problem or not result.clean or failing["behavior"]:
+    if not result.saveable:
         if result.text:
             print("failing behavior tests: " + (", ".join(failing["behavior"]) or "none"))
             print("policy.rego was not written. The draft:\n")
-            print(result.text)
+            print(printable(result.text, keep="\n\t"))
         return 1
     try:
         handle = open(target, "x", encoding="utf-8", newline="\n")  # never replaces a file
@@ -479,17 +564,40 @@ def main(argv: list[str] | None = None) -> int:
         cmd = sub.add_parser(name)
         cmd.add_argument("--model", choices=list(PRICES), default="claude-sonnet-5-5")
         cmd.add_argument("rule", nargs=nargs, metavar="rule-id")
+        if name == "eval":
+            cmd.add_argument("--rules", dest="rules_dir", type=Path, metavar="DIR", help="default: rules/aws")
+            cmd.add_argument("--runs", type=int, choices=range(1, 11), default=1, metavar="N", help="1..10")
+            cmd.add_argument("--save", type=Path, metavar="DIR", help="keep drafts and results.json")
     args = parser.parse_args(argv)
     try:
+        folder = getattr(args, "rules_dir", None) or RULES
+        if not folder.is_dir():
+            raise SetupError(f"no rules folder {folder}")
         rules = [args.rule] if args.command == "draft" else args.rule
-        rules = rules or sorted(p.name for p in RULES.iterdir() if (p / "policy.rego").is_file())
+        rules = rules or sorted(p.name for p in folder.iterdir() if (p / "policy.rego").is_file())
+        if not rules:
+            raise SetupError(f"no rule with a policy.rego in {folder}")
         for rule_id in rules:
-            if not re.fullmatch(r"[a-z0-9-]+", rule_id) or not (RULES / rule_id).is_dir():
-                raise SetupError(f"no rule folder {RULES / rule_id}")
+            if not re.fullmatch(r"[a-z0-9-]+", rule_id) or not (folder / rule_id).is_dir():
+                raise SetupError(f"no rule folder {folder / rule_id}")
         if args.command == "draft":
             return draft_rule(rules[0], args.model, ask_claude)
-        results = evaluate(rules, args.model, ask_claude)
+        target = args.save / args.model if args.save else None
+        if target:  # made before any request: a run never replaces results or finds it cannot keep its own
+            try:
+                target.mkdir(parents=True)
+            except OSError as exc:
+                raise SetupError(f"--save: {target} already exists or cannot be made ({exc})") from None
+        try:
+            results = evaluate(rules, args.model, ask_claude, folder, args.runs)
+        except BaseException:
+            if target:
+                target.rmdir()  # still empty: nothing was drafted
+            raise
         report(results, args.model)
+        if target:
+            save(results, args.model, target)
+            print(f"saved drafts and results.json under {target}")
         return 2 if any(r.error for r in results) else 0
     except SetupError as exc:
         print(f"error: {exc}", file=sys.stderr)
