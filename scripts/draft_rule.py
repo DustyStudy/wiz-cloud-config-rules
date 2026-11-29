@@ -44,6 +44,7 @@ PRICES = {
     "claude-haiku-5-5": (0.10, 0.50),
 }
 EXAMPLE, EXAMPLE_FOR_EXAMPLE = "kms-cmk-rotation", "ebs-volume-encrypted"
+MAX_TOKENS = 64000  # output limit of one draft, thinking included: the most a draft can cost
 SCHEMA = {
     "type": "object",
     "properties": {"policy": {"type": "string"}},
@@ -57,10 +58,12 @@ in `policy`. People wrote tests for this rule that you cannot see; they check `r
 shapes of input.
 
 Conventions:
-- Start with `package wiz`. Import only `future.keywords.if` and `future.keywords.in`, so the file \
-is valid in OPA v1 strict mode and with --v0-compatible. No other imports, no METADATA comments, \
-no references to `data`, no `print`, and no network, time or other non-deterministic built-ins. \
-Strict mode rejects unused variables, imports and function arguments.
+- Start with `package wiz`. Import `future.keywords.if`, `future.keywords.in`, \
+`future.keywords.contains` and `future.keywords.every`, each only when the file uses that keyword, \
+so the file is valid in OPA v1 strict mode and with --v0-compatible. No other imports, no METADATA \
+comments, no references to `data`, no `print`, and no network, time or other non-deterministic \
+built-ins. Strict mode rejects unused variables and function arguments. OPA does not report an \
+unused `future.keywords` import, so check the imports yourself.
 - `default result := "pass"`, then a `result` chain that returns "skip" for out-of-scope resources \
 and "fail" for violations. Set `currentConfiguration` when failing, and `expectedConfiguration`.
 - `input` is the resource as the AWS API describes it. Accept AWS API PascalCase and lowerCamel \
@@ -118,9 +121,9 @@ class SetupError(Exception):
 class ReplyError(Exception):
     """Claude answered but the reply cannot be used. The tokens were still spent."""
 
-    def __init__(self, message: str, usage: tuple[int, int]):
+    def __init__(self, message: str, usage: tuple[int, int], stop_reason: str | None, model: str | None):
         super().__init__(message)
-        self.usage = usage
+        self.usage, self.stop_reason, self.model = usage, stop_reason, model
 
 
 # --- OPA, sandboxed ---------------------------------------------------------------------------
@@ -321,28 +324,34 @@ def build_prompt(rule_id: str, rules: Path | None = None) -> tuple[str, str]:
     return SYSTEM, user
 
 
-def ask_claude(system: str, user: str, model: str) -> tuple[str, tuple[int, int]]:
-    """One request; returns (policy text, (input tokens, output tokens))."""
+def ask_claude(system: str, user: str, model: str) -> tuple[str, tuple[int, int], str | None, str | None]:
+    """One request; returns (policy text, (input tokens, output tokens), stop reason, the model
+    the API says answered)."""
     import anthropic  # scripts/requirements.txt; nothing else in this file needs it
 
     # No server-side fallback: the score must belong to the named model, so a refusal is an error.
-    response = anthropic.Anthropic(timeout=300, max_retries=2).messages.create(
+    # Streamed, because the SDK refuses a request this large otherwise. The timeout is the longest
+    # silence allowed between two events, not a cap on the whole stream. The SDK retries until the
+    # stream opens; an error after that is not retried.
+    with anthropic.Anthropic(timeout=300, max_retries=2).messages.stream(
         model=model,
-        max_tokens=16000,
+        max_tokens=MAX_TOKENS,
         system=system,
         output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
         messages=[{"role": "user", "content": user}],
-    )
+    ) as stream:
+        response = stream.get_final_message()
     usage = (response.usage.input_tokens, response.usage.output_tokens)
+    told = (usage, response.stop_reason, response.model)
     if response.stop_reason != "end_turn":
-        raise ReplyError(f"Claude stopped with {response.stop_reason}", usage)
+        raise ReplyError(f"Claude stopped with {response.stop_reason}", *told)
     try:
         policy = json.loads(next(b.text for b in response.content if b.type == "text"))["policy"]
     except (StopIteration, ValueError, KeyError, TypeError) as exc:
-        raise ReplyError(f"reply is not the requested JSON: {exc!r}", usage) from exc
+        raise ReplyError(f"reply is not the requested JSON: {exc!r}", *told) from exc
     if not isinstance(policy, str):
-        raise ReplyError("reply has no policy text", usage)
-    return policy, usage
+        raise ReplyError("reply has no policy text", *told)
+    return policy, *told
 
 
 # --- Scoring ----------------------------------------------------------------------------------
@@ -358,6 +367,8 @@ class Result:
     problem: str = ""  # a draft arrived but was rejected or could not be scored: it scores 0
     error: str = ""  # no draft arrived, or this machine failed: not scored
     usage: tuple[int, int] = (0, 0)
+    stop_reason: str | None = None  # of the reply, when one arrived
+    model: str | None = None  # the model the API says answered, when a reply arrived
     text: str = ""
     run: int = 1
 
@@ -396,9 +407,10 @@ def attempt(rule_id: str, plan: dict[str, str], model: str, ask, caps: Path, rul
     rules = rules or RULES
     result = Result(rule_id, plan)
     try:
-        draft, result.usage = ask(*build_prompt(rule_id, rules), model)
+        draft, result.usage, result.stop_reason, result.model = ask(*build_prompt(rule_id, rules), model)
     except Exception as exc:  # noqa: BLE001 - one failed rule must not lose the rest
-        result.usage = getattr(exc, "usage", result.usage)  # a rejected reply was still paid for
+        if isinstance(exc, ReplyError):  # a rejected reply was still paid for
+            result.usage, result.stop_reason, result.model = exc.usage, exc.stop_reason, exc.model
         result.error = first_line(f"{type(exc).__name__}: {exc}")
         return result
     result.text = draft
@@ -505,6 +517,8 @@ def save(results: list[Result], model: str, target: Path) -> None:
             "problem": r.problem,
             "error": r.error,
             "usage": {"input": r.usage[0], "output": r.usage[1]},
+            "stop_reason": r.stop_reason,  # null with an error: no reply arrived, as after an API error
+            "reported_model": r.model,
             "tests": {name: {"kind": kind, "passed": name in r.passed} for name, kind in sorted(r.plan.items())},
         }
         for r in results

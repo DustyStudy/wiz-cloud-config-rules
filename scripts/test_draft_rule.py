@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -21,9 +22,11 @@ MODEL = "claude-sonnet-5-5"
 ALL = sorted(p.name for p in dr.RULES.iterdir() if p.is_dir())
 EBS = "ebs-volume-encrypted"
 ALWAYS_PASS = 'package wiz\n\nresult := "pass"\n'
-# sha256 of SYSTEM + the user prompt of these rules in order, taken from the code at 01b5f46. Eval
-# scores are only comparable while it holds: update it only for a deliberate change to the prompt
-# or a rule.yaml. One digest, because Gitleaks reads a digest next to a rule name as an API key.
+# sha256 of SYSTEM + the user prompt of these rules in order, taken from the change that lets a
+# draft import `future.keywords.contains` and `future.keywords.every` (before it: the code at
+# 01b5f46). Eval scores are only comparable while it holds: update it only for a deliberate change
+# to the prompt or a rule.yaml. One digest, because Gitleaks reads a digest next to a rule name as
+# an API key.
 PINNED_RULES = (
     "cloudtrail-integrity",
     "cloudwatch-log-group-retention-kms",
@@ -39,7 +42,7 @@ PINNED_RULES = (
     "s3-versioning-enabled",
     "sg-no-public-management-ports",
 )
-PINNED_PROMPTS = "4597d1eac673fed69ceab0564189ecb1dda9f85199cee0fabd46c9cc0b01d2f1"
+PINNED_PROMPTS = "29c4e50044fbfbc10b714f11dfe39151c5e30c904eccf2ce6ae1d0f36b5ee4e8"
 
 
 def human(rule_id):
@@ -47,11 +50,12 @@ def human(rule_id):
 
 
 def stub(policy):
-    """An `ask` that returns `policy(rule_id)` and reports 100 input and 10 output tokens."""
+    """An `ask` that returns `policy(rule_id)` and reports 100 input and 10 output tokens, a
+    finished reply and the model it was asked for."""
 
     def ask(system, user, model):
         rule_id = user.split("\nid: ", 1)[1].split("\n", 1)[0] if "\nid: " in user else ""
-        return policy(rule_id), (100, 10)
+        return policy(rule_id), (100, 10), "end_turn", model
 
     return ask
 
@@ -243,26 +247,80 @@ class SandboxTest(unittest.TestCase):
         self.assertIn("rules with all behavior tests passing: 1/1", out.getvalue())
         self.assertIn("not scored", out.getvalue())
 
-    def test_refusal_is_an_error_its_tokens_count_and_there_is_no_fallback(self):
-        calls = []
+    def test_request_streams_the_output_limit_without_fallback_and_says_why_a_reply_was_not_scored(self):
+        stops = {"claude-sonnet-5-5": "max_tokens", "claude-opus-5-5": "refusal", "claude-haiku-5-5": "end_turn"}
+        self.assertEqual(set(stops), set(dr.PRICES))
+        clients, calls = [], []
 
-        def create(**kwargs):
-            calls.append(kwargs)
-            return types.SimpleNamespace(
-                stop_reason="refusal" if kwargs["model"] == MODEL else "end_turn",
-                usage=types.SimpleNamespace(input_tokens=700, output_tokens=70),
-                content=[types.SimpleNamespace(type="text", text='{"policy": "package wiz"}')],
-            )
+        class Stream:  # what messages.stream() returns; the fake client has no messages.create
+            def __init__(self, **kwargs):
+                calls.append(kwargs)
 
-        client = types.SimpleNamespace(messages=types.SimpleNamespace(create=create))
-        fake = types.SimpleNamespace(Anthropic=lambda **_: client)
-        with mock.patch.dict(sys.modules, {"anthropic": fake}):
-            result = dr.attempt(EBS, self.plan, MODEL, dr.ask_claude, self.caps)
-            self.assertEqual(dr.ask_claude("s", "u", "claude-opus-5-5"), ("package wiz", (700, 70)))
-        self.assertIn("refusal", result.error)
-        self.assertEqual((result.usage, result.passed, result.problem), ((700, 70), set(), ""))
-        for call in calls:
-            self.assertFalse({"betas", "fallbacks", "thinking"} & call.keys())
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def get_final_message(self):
+                asked = calls[-1]["model"]
+                return types.SimpleNamespace(
+                    stop_reason=stops[asked],
+                    model=asked + "-served",
+                    usage=types.SimpleNamespace(input_tokens=700, output_tokens=70),
+                    content=[types.SimpleNamespace(type="text", text='{"policy": "package wiz"}')],
+                )
+
+        def client(**kwargs):
+            clients.append(kwargs)
+            return types.SimpleNamespace(messages=types.SimpleNamespace(stream=Stream))
+
+        with mock.patch.dict(sys.modules, {"anthropic": types.SimpleNamespace(Anthropic=client)}):
+            results = [dr.attempt(EBS, self.plan, model, dr.ask_claude, self.caps) for model in stops]
+            reply = dr.ask_claude("s", "u", "claude-haiku-5-5")
+        self.assertEqual(reply, ("package wiz", (700, 70), "end_turn", "claude-haiku-5-5-served"))
+        for call, model in zip(calls, [*stops, "claude-haiku-5-5"]):
+            self.assertEqual((call["model"], call["max_tokens"]), (model, 64000))
+            self.assertFalse({"betas", "fallbacks", "thinking", "stream"} & call.keys())
+        self.assertEqual(clients, [{"timeout": 300, "max_retries": 2}] * 4)
+        for result, (model, stop) in zip(results, stops.items()):
+            self.assertEqual((result.usage, result.stop_reason, result.model), ((700, 70), stop, model + "-served"))
+            self.assertEqual((result.passed, result.problem), (set(), ""))
+            if stop == "end_turn":
+                self.assertEqual(result.error, "")
+            else:
+                self.assertIn(f"ReplyError: Claude stopped with {stop}", result.error)
+        # results.json tells a limit, a refusal and an API error apart.
+        results.append(dr.attempt(EBS, self.plan, MODEL, mock.Mock(side_effect=RuntimeError("overloaded")), self.caps))
+        with tempfile.TemporaryDirectory() as tmp:
+            dr.save(results, MODEL, Path(tmp))
+            rows = json.loads(Path(tmp, "results.json").read_text(encoding="utf-8"))["results"]
+        self.assertEqual(
+            [(bool(r["error"]), r["stop_reason"], r["reported_model"], r["usage"]["output"]) for r in rows],
+            [
+                (True, "max_tokens", "claude-sonnet-5-5-served", 70),
+                (True, "refusal", "claude-opus-5-5-served", 70),
+                (False, "end_turn", "claude-haiku-5-5-served", 70),
+                (True, None, None, 0),
+            ],
+        )
+
+    def test_every_and_contains_are_clean_only_with_the_imports_the_prompt_asks_for(self):
+        asked = sorted(re.findall(r"`(future\.keywords\.\w+)`", dr.SYSTEM))
+        self.assertEqual(asked, [f"future.keywords.{word}" for word in ("contains", "every", "if", "in")])
+        uses = "\nbad contains x if {\n\tsome x in input.items\n\tx > 1\n}\n"
+        uses += "\nquiet if {\n\tevery x in input.items {\n\t\tx == 0\n\t}\n}\n"
+        without = human(EBS) + uses
+        only_if_in = "import future.keywords.if\nimport future.keywords.in\n"
+        self.assertIn(only_if_in, without)
+        with_all = without.replace(only_if_in, "".join(f"import {path}\n" for path in asked))
+        for draft, modes in ((with_all, []), (without, ["--v0-compatible"])):
+            why = []
+            passed, clean, problem, _ = dr.score(draft, self.test_file, self.plan, self.caps, why)
+            self.assertEqual((passed, clean, problem), (set(self.plan), not modes, ""), why)
+            self.assertEqual([w.split(": ")[0] for w in why], [f"not clean ({m})" for m in modes])
+            for w in why:
+                self.assertIn("future.keywords.", w)  # OPA names the import that is missing
 
     def test_draft_that_breaks_the_scorer_scores_zero_of_n(self):
         deep = "package wiz\nresult := " + "[" * 500 + "0" + "]" * 500
@@ -364,7 +422,7 @@ class DraftModeTest(unittest.TestCase):
     def test_target_that_appears_while_drafting_is_left_alone(self):
         def ask(system, user, model):
             self.target.write_text("mine\n", encoding="utf-8")
-            return self.policy, (1, 1)
+            return self.policy, (1, 1), "end_turn", model
 
         with self.assertRaises(dr.SetupError), redirect_stdout(io.StringIO()):
             dr.draft_rule(EBS, MODEL, ask)
@@ -464,6 +522,7 @@ class HeldOutEvalTest(unittest.TestCase):
             {k: row[k] for k in ("saveable", "clean", "unclean", "problem", "error", "usage")},
             {"saveable": True, "clean": True, "unclean": [], "problem": "", "error": "", "usage": {"input": 100, "output": 10}},
         )
+        self.assertEqual((row["stop_reason"], row["reported_model"]), ("end_turn", MODEL))
         # The folder's test file was the one that ran, not the repository's.
         self.assertEqual(row["tests"]["test_held_out_only_fails"], {"kind": "fail", "passed": True})
         self.assertEqual(row["tests"]["test_unencrypted_message"], {"kind": "wording", "passed": True})
@@ -495,6 +554,8 @@ class HeldOutEvalTest(unittest.TestCase):
         self.assertEqual(out.count("    missed: test_held_out_only_fails\n"), 1)
         rows = json.loads((self.out / MODEL / "results.json").read_text(encoding="utf-8"))["results"]
         self.assertEqual(sorted((r["saveable"], bool(r["error"])) for r in rows), [(False, False), (False, True), (True, False)])
+        for r in rows:  # the failed request has neither: no reply arrived
+            self.assertEqual((r["stop_reason"], r["reported_model"]), (None, None) if r["error"] else ("end_turn", MODEL))
         self.assertEqual(len(list((self.out / MODEL).rglob("*.rego"))), 2)  # the failed request left no draft
 
     def test_save_refuses_an_existing_folder_before_any_request(self):
