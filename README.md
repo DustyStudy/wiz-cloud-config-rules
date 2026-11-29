@@ -18,7 +18,9 @@ the included Terraform module.
   quietly reports everything as compliant.
 - **Approach:** every rule reads fields with explicit defaults, so missing data
   fails instead of passing, and every rule has a test with its key field
-  absent. Policy documents are parsed whether Wiz hands them over as an
+  absent. The two exceptions are written in each rule's description: a field
+  with a documented AWS default uses it, and a resource not shown to be in
+  scope is skipped. Policy documents are parsed whether Wiz hands them over as an
   object, a JSON string or a URL-encoded string. No rule hard-codes the
   `arn:aws:` partition, so the same rules work in GovCloud.
 - **Result:** 195 `opa test` cases across 13 rules, each rule at 96% line
@@ -219,6 +221,8 @@ python scripts/draft_rule.py eval [--model claude-opus-5-5] [<id> ...]
 - The eval covers the 13 rules here, and this repository is public, so a model
   may have seen these policies and their tests. Treat its score as an upper
   bound, not as a measure of how well Claude drafts a new rule.
+- The prompt and the rule descriptions were revised after a first eval, so
+  scores on these 13 rules are no longer a blind measure; confirm on new rules.
 - A draft is run as untrusted code: in a temporary folder with only the draft
   and a copy of the test file, without your environment variables, and with
   OPA capabilities that remove network access, non-deterministic built-ins,

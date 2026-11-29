@@ -1,6 +1,17 @@
 id: s3-default-encryption-cmk
 name: S3 default encryption uses a customer managed KMS key
-description: General purpose S3 buckets must default to SSE-KMS or DSSE-KMS with a customer managed key, not SSE-S3 or the AWS managed aws/s3 key.
+description: >-
+  General purpose S3 buckets must default to SSE-KMS or DSSE-KMS with a customer managed key, not
+  SSE-S3 or the AWS managed aws/s3 key. The rule fails when default encryption is missing or uses
+  another algorithm, when no KMS key ID is set, or when the key is the aws/s3 alias, given as the
+  alias name or as an alias ARN in any partition. A key ID or key ARN alone cannot show that a key
+  is customer managed, so any other key passes. Directory buckets (names ending in --x-s3) are
+  skipped. Server access log destinations are skipped too, because S3 delivers access logs only to
+  SSE-S3 buckets. A bucket is treated as a destination when its bucket policy has an Allow statement
+  for the service principal logging.s3.amazonaws.com whose actions match s3:PutObject, wildcards
+  included, on * or on objects in this bucket. A bucket whose policy is missing or cannot be read is
+  not a destination. A destination granted only through the legacy LogDelivery ACL is not detected;
+  exempt it in Wiz.
 severity: MEDIUM
 target_native_types: [bucket]
 nist_800_53: [SC-28, SC-12]

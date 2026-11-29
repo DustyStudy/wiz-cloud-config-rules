@@ -61,11 +61,19 @@ Strict mode rejects unused variables, imports and function arguments.
 and "fail" for violations. Set `currentConfiguration` when failing, and `expectedConfiguration`.
 - `input` is the resource as the AWS API describes it. Accept AWS API PascalCase and lowerCamel \
 keys for every field.
-- Missing data fails closed: a field that is absent, null or of the wrong type must fail, never \
-fall through to pass. Read fields with explicit defaults; copy the `field` and `fieldd` helpers \
-from the example. Rules do not share code: the file must work when pasted alone.
+- Data the resource needs to show compliance fails closed: when it is absent, null, malformed or \
+of the wrong type the result is "fail", never a fall through to pass.
+- Data that decides scope follows the rule.yaml. Where the rule.yaml names what is in scope, a \
+resource whose data does not show that, absent data included, is "skip". Where it names what is \
+skipped, a resource whose data does not show that stays in scope.
+- An AWS-documented default that the rule.yaml states applies when the field is absent or null. \
+A value that is present but of the wrong type still fails.
+- Read fields with explicit defaults; copy the `field` and `fieldd` helpers from the example. \
+Rules do not share code: the file must work when pasted alone.
 - A policy document may arrive as an object, a JSON string or a URL-encoded JSON string. Accept \
-all three; a document that is missing or cannot be parsed fails.
+all three. A document the rule needs to show compliance fails when it is missing or cannot be \
+parsed, unless the rule.yaml says a resource without one is skipped. A document that only decides \
+scope follows the scope bullet.
 - Never hard-code `arn:aws:`. The rule must work in GovCloud and every other partition.
 """
 

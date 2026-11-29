@@ -1,6 +1,14 @@
 id: kms-cmk-rotation
 name: KMS customer managed key rotation is enabled
-description: Enabled, customer managed, symmetric KMS keys with KMS-generated material must rotate automatically at least every 365 days.
+description: >-
+  Enabled, customer managed, symmetric KMS keys with KMS-generated material must rotate
+  automatically at least every 365 days. A key is in scope only when its metadata shows key manager
+  CUSTOMER, key state Enabled, key spec SYMMETRIC_DEFAULT and origin AWS_KMS. Every other key is
+  skipped, because automatic rotation does not apply to it; a key whose metadata is missing is
+  skipped too. The metadata may be nested under KeyMetadata or sit directly on the resource; the
+  rotation status and rotation period are read from the resource itself. An in-scope key fails when
+  rotation is not shown as enabled, or when the rotation period is longer than 365 days or is not a
+  number. When rotation is enabled and no period is reported, the AWS default of 365 days applies.
 severity: HIGH
 target_native_types: [key]
 nist_800_53: [SC-12, SC-28]

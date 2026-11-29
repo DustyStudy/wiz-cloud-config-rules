@@ -1,6 +1,18 @@
 id: iam-github-oidc-trust-pinned
 name: GitHub OIDC role trust is pinned to a repository
-description: Every IAM role trust statement that lets the GitHub Actions OIDC provider assume the role must require aud sts.amazonaws.com and a sub that names a specific owner and repository.
+description: >-
+  Every IAM role trust statement that lets the GitHub Actions OIDC provider assume the role must
+  require aud sts.amazonaws.com and a sub that names a specific owner and repository. A statement is
+  checked when its effect is Allow, its actions match sts:AssumeRoleWithWebIdentity (in any case,
+  wildcards such as sts:* included) and its Federated principal is the
+  token.actions.githubusercontent.com OIDC provider in any partition. A role with no trust policy or
+  with no such statement is skipped; a trust policy that is present but cannot be parsed fails. The
+  aud and sub conditions count only under StringEquals or StringLike, with or without ForAnyValue.
+  ForAllValues and IfExists forms do not count, because they also match when the claim is absent.
+  Under one such operator every aud value must be sts.amazonaws.com, and under one such operator
+  every sub value must have the form repo:OWNER/REPO, optionally followed by a colon and more, with
+  a non-empty owner and repository. Under StringLike the owner and repository may not contain * or
+  ?; wildcards after the repository are allowed. Condition key names match in any case.
 severity: CRITICAL
 target_native_types: [role]
 nist_800_53: [AC-3, AC-6, IA-8]

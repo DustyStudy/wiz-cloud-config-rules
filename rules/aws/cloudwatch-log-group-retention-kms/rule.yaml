@@ -1,6 +1,11 @@
 id: cloudwatch-log-group-retention-kms
 name: CloudWatch log group is KMS encrypted and keeps logs for 365 days
-description: CloudWatch Logs log groups must be encrypted with a KMS key and keep logs for at least 365 days, or never expire. The 365-day floor follows OMB M-21-31 and is guidance; set min_retention_days in the policy to your AU-11 retention.
+description: >-
+  CloudWatch Logs log groups must be encrypted with a KMS key and keep logs for at least 365 days,
+  or never expire. A log group that reports no retention setting never expires, which is the
+  CloudWatch Logs default, so it passes the retention check. A retention value that is not a number
+  fails. The 365-day floor follows OMB M-21-31 and is guidance; set min_retention_days in the policy
+  to your AU-11 retention.
 severity: MEDIUM
 target_native_types: [logGroup]
 nist_800_53: [AU-9, AU-11]

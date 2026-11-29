@@ -1,6 +1,18 @@
 id: s3-deny-insecure-transport
 name: S3 bucket policy denies insecure transport
-description: The bucket policy must deny every S3 request made without TLS, for all principals, on the bucket and its objects.
+description: >-
+  The bucket policy must deny every S3 request made without TLS, for all principals, on the bucket
+  and its objects. A statement counts when its effect is Deny, its principal is * (or AWS *), its
+  actions include s3:* or *, and its only condition is aws:SecureTransport false under Bool or
+  BoolIfExists. A condition under NumericLessThanIfExists that denies requests whose s3:TlsVersion
+  is below a threshold of 1.2 or more is accepted instead; plain NumericLessThan is not, because
+  plain HTTP requests carry no TLS version. A statement with any further condition operator or key
+  does not count, since extra conditions narrow the denial. The denial must cover both the bucket
+  ARN and the ARN of all its objects (the bucket name followed by /*), in any partition. A resource
+  of *, alone or as the resource part of an S3 ARN, covers both, and the two may sit in separate
+  statements. Action names and condition keys match in any case. A bucket with no policy, or with a
+  policy that cannot be parsed, fails. Directory buckets (names ending in --x-s3) are skipped,
+  because they take s3express actions that an s3:* denial does not match.
 severity: HIGH
 target_native_types: [bucket]
 nist_800_53: [SC-8, SC-8(1)]

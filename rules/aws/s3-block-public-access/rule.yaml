@@ -1,6 +1,11 @@
 id: s3-block-public-access
 name: S3 bucket blocks all public access
-description: General purpose S3 buckets must turn on all four bucket-level Block Public Access settings, so a later ACL or bucket policy cannot expose data. Account-level settings are not visible to this rule; set both.
+description: >-
+  General purpose S3 buckets must turn on all four bucket-level Block Public Access settings, so a
+  later ACL or bucket policy cannot expose data. A bucket with no Block Public Access configuration,
+  or with any setting absent, fails. Account-level settings are not visible to this rule; set both.
+  Directory buckets (names ending in --x-s3) are skipped, because they always block public access
+  and have no such setting.
 severity: HIGH
 target_native_types: [bucket]
 nist_800_53: [AC-3, AC-4, SC-7]
