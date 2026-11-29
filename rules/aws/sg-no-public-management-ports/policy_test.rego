@@ -100,3 +100,71 @@ test_missing_protocol_fails if {
 test_null_protocol_fails if {
 	wiz.result == "fail" with input as sg([{"IpProtocol": null, "FromPort": 22, "ToPort": 22, "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}])
 }
+
+# Two halves of the address space are the whole internet.
+test_split_v4_halves_fail if {
+	wiz.result == "fail" with input as sg([perm("tcp", 22, 22, ["0.0.0.0/1", "128.0.0.0/1"], [])])
+}
+
+test_split_v6_halves_fail if {
+	wiz.result == "fail" with input as sg([perm("tcp", 3389, 3389, [], ["::/1", "8000::/1"])])
+}
+
+test_v4_slash_7_fails if {
+	wiz.result == "fail" with input as sg([perm("tcp", 22, 22, ["8.0.0.0/7"], [])])
+}
+
+test_v6_slash_6_fails if {
+	wiz.result == "fail" with input as sg([perm("tcp", 22, 22, [], ["2000::/6"])])
+}
+
+# The largest private blocks are not wider than themselves.
+test_v4_slash_8_passes if {
+	wiz.result == "pass" with input as sg([perm("tcp", 22, 22, ["10.0.0.0/8"], [])])
+}
+
+test_v6_slash_7_passes if {
+	wiz.result == "pass" with input as sg([perm("tcp", 22, 22, [], ["fc00::/7"])])
+}
+
+test_prefix_whitespace_trimmed_fails if {
+	wiz.result == "fail" with input as sg([perm("tcp", 22, 22, ["0.0.0.0/ 0 "], [])])
+}
+
+test_prefix_read_after_last_slash_fails if {
+	wiz.result == "fail" with input as sg([perm("tcp", 22, 22, ["0.0.0.0/24/1"], [])])
+}
+
+# A "/" with no readable prefix has an unknown width, so it is treated as /0 (fail closed).
+test_unreadable_prefix_fails if {
+	wiz.result == "fail" with input as sg([perm("tcp", 22, 22, ["203.0.113.0/x"], [])])
+}
+
+test_empty_prefix_fails if {
+	wiz.result == "fail" with input as sg([perm("tcp", 22, 22, [], ["2001:db8::/"])])
+}
+
+# No "/" is a single host address, except the all-zero address, which names no host.
+test_bare_host_v4_passes if {
+	wiz.result == "pass" with input as sg([perm("tcp", 22, 22, ["203.0.113.5"], [])])
+}
+
+test_bare_host_v6_passes if {
+	wiz.result == "pass" with input as sg([perm("tcp", 22, 22, [], ["2001:db8::5"])])
+}
+
+test_bare_zero_v4_fails if {
+	wiz.result == "fail" with input as sg([perm("tcp", 22, 22, [" 0.0.0.0 "], [])])
+}
+
+test_bare_zero_v6_fails if {
+	wiz.result == "fail" with input as sg([perm("tcp", 22, 22, [], ["::"])])
+}
+
+test_split_range_message if {
+	wiz.currentConfiguration == "Ingress open to the internet on management port(s): 22." with input as sg([perm("tcp", 22, 22, ["0.0.0.0/1"], [])])
+}
+
+test_broad_range_other_port_passes if {
+	wiz.result == "pass" with input as sg([perm("tcp", 443, 443, ["0.0.0.0/1"], ["::/1"])])
+}

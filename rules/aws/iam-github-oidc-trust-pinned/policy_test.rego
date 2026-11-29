@@ -199,3 +199,84 @@ test_safe_stringlike_beside_loose_foranyvalue_passes if {
 	})
 	wiz.result == "pass" with input as role([s])
 }
+
+# The IAM grammar allows NotAction in place of Action in a trust policy.
+not_action(s, na) := object.union(object.remove(s, ["Action"]), {"NotAction": na})
+
+test_notaction_unpinned_fails if {
+	wiz.result == "fail" with input as role([not_action(stmt({}), "sts:AssumeRole")])
+}
+
+test_notaction_list_unpinned_fails if {
+	wiz.result == "fail" with input as role([not_action(stmt({}), ["sts:AssumeRole", "sts:TagSession"])])
+}
+
+test_notaction_pinned_passes if {
+	wiz.result == "pass" with input as role([not_action(pinned("StringEquals", "repo:org/app:ref:refs/heads/main"), "sts:AssumeRole")])
+}
+
+test_notaction_excluding_web_identity_skips if {
+	wiz.result == "skip" with input as role([not_action(stmt({}), "sts:AssumeRoleWithWebIdentity")])
+}
+
+test_notaction_list_excluding_web_identity_skips if {
+	wiz.result == "skip" with input as role([not_action(stmt({}), ["sts:TagSession", "sts:AssumeRoleWithWebIdentity"])])
+}
+
+test_notaction_lowercase_excluding_web_identity_skips if {
+	wiz.result == "skip" with input as role([not_action(stmt({}), "sts:assumerolewithwebidentity")])
+}
+
+test_notaction_wildcard_excluding_web_identity_skips if {
+	wiz.result == "skip" with input as role([not_action(stmt({}), "STS:*")])
+}
+
+# Fail closed: a NotAction that excludes nothing readable still allows the web identity call.
+test_notaction_empty_list_fails if {
+	wiz.result == "fail" with input as role([not_action(stmt({}), [])])
+}
+
+test_notaction_malformed_fails if {
+	wiz.result == "fail" with input as role([not_action(stmt({}), 5)])
+}
+
+test_notaction_null_fails if {
+	wiz.result == "fail" with input as role([not_action(stmt({}), null)])
+}
+
+# A present value that is not a policy document is unreadable, not "no trust policy".
+test_document_false_fails if {
+	wiz.result == "fail" with input as {"AssumeRolePolicyDocument": false}
+}
+
+test_document_zero_fails if {
+	wiz.result == "fail" with input as {"AssumeRolePolicyDocument": 0}
+}
+
+test_document_list_fails if {
+	wiz.result == "fail" with input as {"AssumeRolePolicyDocument": [stmt({})]}
+}
+
+test_document_string_of_list_fails if {
+	wiz.result == "fail" with input as {"AssumeRolePolicyDocument": json.marshal([stmt({})])}
+}
+
+test_document_string_of_number_fails if {
+	wiz.result == "fail" with input as {"AssumeRolePolicyDocument": "5"}
+}
+
+test_document_url_encoded_list_fails if {
+	wiz.result == "fail" with input as {"assumeRolePolicyDocument": urlquery.encode("[1]")}
+}
+
+test_document_false_message if {
+	wiz.currentConfiguration == "Trust policy could not be parsed." with input as {"AssumeRolePolicyDocument": false}
+}
+
+test_document_null_skips if {
+	wiz.result == "skip" with input as {"AssumeRolePolicyDocument": null}
+}
+
+test_document_empty_string_skips if {
+	wiz.result == "skip" with input as {"AssumeRolePolicyDocument": ""}
+}

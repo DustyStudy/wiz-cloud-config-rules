@@ -36,6 +36,23 @@ uses [Semantic Versioning](https://semver.org/).
   Both were revised after a first eval, so eval scores on these rules are no
   longer blind.
 
+### Fixed
+
+- `iam-github-oidc-trust-pinned`: a statement that uses `NotAction` is now
+  checked unless `NotAction` lists an action matching
+  `sts:AssumeRoleWithWebIdentity`; before, an unpinned `NotAction` trust was
+  skipped. A trust policy that is present but not a document object (`false`,
+  a number, a list, or a string that parses to one of those) fails instead of
+  being skipped.
+- `sg-no-public-management-ports`: an IPv4 source wider than /8 or an IPv6
+  source wider than /7 counts as the internet, so `0.0.0.0/1` plus
+  `128.0.0.0/1` no longer passes. A prefix that is not a number is read as
+  /0, and a bare `0.0.0.0` or `::` counts as the internet. Ranges of /8 or
+  longer are still not added together.
+- `s3-server-access-logging`: a target bucket that is not a non-empty string
+  (number, boolean, object, list, only spaces) fails.
+- 236 tests, up from 195.
+
 ## [0.2.0] - 2026-10-17
 
 ### Fixed

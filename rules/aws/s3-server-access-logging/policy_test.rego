@@ -36,3 +36,27 @@ test_directory_bucket_skips if {
 test_fail_message if {
 	wiz.currentConfiguration == "Server access logging is not enabled." with input as {"Name": "b"}
 }
+
+test_target_bucket_number_fails if {
+	wiz.result == "fail" with input as {"Name": "b", "LoggingEnabled": {"TargetBucket": 1}}
+}
+
+test_target_bucket_boolean_fails if {
+	wiz.result == "fail" with input as {"Name": "b", "LoggingEnabled": {"TargetBucket": true}}
+}
+
+test_target_bucket_object_fails if {
+	wiz.result == "fail" with input as {"Name": "b", "LoggingEnabled": {"TargetBucket": {"Name": "logs"}}}
+}
+
+test_target_bucket_list_fails if {
+	wiz.result == "fail" with input as {"Name": "b", "LoggingEnabled": {"targetBucket": ["logs"]}}
+}
+
+test_target_bucket_whitespace_fails if {
+	wiz.result == "fail" with input as {"Name": "b", "LoggingEnabled": {"TargetBucket": "  "}}
+}
+
+test_target_bucket_number_message if {
+	wiz.currentConfiguration == "Server access logging is not enabled." with input as {"Name": "b", "LoggingEnabled": {"TargetBucket": 1}}
+}

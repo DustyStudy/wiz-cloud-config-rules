@@ -2,7 +2,8 @@ id: s3-server-access-logging
 name: S3 bucket server access logging is enabled
 description: >-
   General purpose S3 buckets must deliver server access logs to a target bucket so requests can be
-  audited. The rule fails when the logging configuration names no target bucket. Directory buckets
+  audited. The rule fails when the logging configuration is missing or its target bucket is not a
+  non-empty string (a number, boolean, object, list or only spaces fails). Directory buckets
   (names ending in --x-s3) are skipped, because they do not support server access logging.
 severity: MEDIUM
 target_native_types: [bucket]

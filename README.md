@@ -23,8 +23,9 @@ the included Terraform module.
   scope is skipped. Policy documents are parsed whether Wiz hands them over as an
   object, a JSON string or a URL-encoded string. No rule hard-codes the
   `arn:aws:` partition, so the same rules work in GovCloud.
-- **Result:** 195 `opa test` cases across 13 rules, each rule at 96% line
-  coverage or higher, checked in OPA v1 and v0-compatible modes. Five
+- **Result:** 236 `opa test` cases across 13 rules, each policy at 92% line
+  coverage or higher (96% counting the test files, as `opa test` reports it),
+  checked in OPA v1 and v0-compatible modes. Five
   `terraform test` runs prove the module's wiring on Terraform 1.9.8 and
   1.16.4 with a mocked Wiz provider.
 
@@ -52,12 +53,12 @@ flowchart LR
 | [`kms-cmk-rotation`](rules/aws/kms-cmk-rotation) | An enabled, customer managed, symmetric key with KMS-generated material has rotation off, or rotates less often than every 365 days | HIGH | SC-12, SC-28 |
 | [`s3-deny-insecure-transport`](rules/aws/s3-deny-insecure-transport) | No bucket policy statement denies `s3:*` for all principals on the bucket and its objects when `aws:SecureTransport` is false (statements may split bucket and objects), or the policy is missing or unparseable. Directory buckets are skipped | HIGH | SC-8, SC-8(1) |
 | [`s3-default-encryption-cmk`](rules/aws/s3-default-encryption-cmk) | Default encryption is missing, SSE-S3, or SSE-KMS / DSSE-KMS with no key ID or the `aws/s3` key. Directory buckets and access-log destinations are skipped | MEDIUM | SC-28, SC-12 |
-| [`s3-server-access-logging`](rules/aws/s3-server-access-logging) | Server access logging is off | MEDIUM | AU-2, AU-12 |
+| [`s3-server-access-logging`](rules/aws/s3-server-access-logging) | Server access logging is off: the target bucket is missing or not a non-empty string. Directory buckets are skipped | MEDIUM | AU-2, AU-12 |
 | [`s3-versioning-enabled`](rules/aws/s3-versioning-enabled) | Versioning was never enabled or is suspended | MEDIUM | CP-9 |
-| [`sg-no-public-management-ports`](rules/aws/sg-no-public-management-ports) | Ingress from `0.0.0.0/0` or `::/0` reaches port 22 or 3389 over TCP or UDP, or allows all traffic | CRITICAL | SC-7, AC-17 |
+| [`sg-no-public-management-ports`](rules/aws/sg-no-public-management-ports) | Ingress from `0.0.0.0/0`, `::/0` or any range wider than /8 (IPv4) or /7 (IPv6) reaches port 22 or 3389 over TCP or UDP, or allows all traffic | CRITICAL | SC-7, AC-17 |
 | [`ec2-imdsv2-required`](rules/aws/ec2-imdsv2-required) | The metadata endpoint is on and `HttpTokens` is not `required` | HIGH | AC-3, CM-6 |
 | [`cloudtrail-integrity`](rules/aws/cloudtrail-integrity) | A trail lacks log file validation, a KMS key, or multi-region coverage | HIGH | AU-9, AU-9(3), AU-12 |
-| [`iam-github-oidc-trust-pinned`](rules/aws/iam-github-oidc-trust-pinned) | Any statement trusting `token.actions.githubusercontent.com` does not require `aud` = `sts.amazonaws.com` and a `sub` naming a concrete owner and repository | CRITICAL | AC-3, AC-6, IA-8 |
+| [`iam-github-oidc-trust-pinned`](rules/aws/iam-github-oidc-trust-pinned) | Any statement trusting `token.actions.githubusercontent.com` (by `Action` or `NotAction`) does not require `aud` = `sts.amazonaws.com` and a `sub` naming a concrete owner and repository, or the trust policy is present but not a parseable document | CRITICAL | AC-3, AC-6, IA-8 |
 | [`s3-block-public-access`](rules/aws/s3-block-public-access) | Any of the four bucket-level Block Public Access settings is not `true`. Directory buckets are skipped | HIGH | AC-3, AC-4, SC-7 |
 | [`rds-encrypted-not-public`](rules/aws/rds-encrypted-not-public) | A DB instance has unencrypted storage, no KMS key, or `PubliclyAccessible` not `false` | HIGH | SC-28, SC-28(1), SC-7 |
 | [`ebs-volume-encrypted`](rules/aws/ebs-volume-encrypted) | An EBS volume is not encrypted | HIGH | SC-28, SC-28(1) |
@@ -154,6 +155,11 @@ Each rule gets three tags: `source = wiz-cloud-config-rules`, `rule_id`, and
   only supports with SSE-S3. It finds them by a bucket policy that allows
   `logging.s3.amazonaws.com`; a destination granted through the legacy
   LogDelivery ACL still fails and needs an exemption in Wiz.
+- That skip is an opt-out for anyone who can edit the bucket policy: the rule
+  cannot see whether a bucket is a real log target.
+- `sg-no-public-management-ports` flags a single source range wider than /8
+  (IPv4) or /7 (IPv6) but does not add ranges together, so the internet split
+  into ranges of /8 or longer (for example 256 /8 rules) still passes.
 - `rds-encrypted-not-public` and `ebs-volume-encrypted` have the same key
   limit: they cannot tell a customer managed key from `aws/rds` or `aws/ebs`.
 - `s3-block-public-access` sees only bucket-level settings. A bucket protected

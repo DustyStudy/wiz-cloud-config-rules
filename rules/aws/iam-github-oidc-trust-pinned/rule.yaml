@@ -5,9 +5,12 @@ description: >-
   require aud sts.amazonaws.com and a sub that names a specific owner and repository. A statement is
   checked when its effect is Allow, its actions match sts:AssumeRoleWithWebIdentity (in any case,
   wildcards such as sts:* included) and its Federated principal is the
-  token.actions.githubusercontent.com OIDC provider in any partition. A role with no trust policy or
-  with no such statement is skipped; a trust policy that is present but cannot be parsed fails. The
-  aud and sub conditions count only under StringEquals or StringLike, with or without ForAnyValue.
+  token.actions.githubusercontent.com OIDC provider in any partition. A statement that uses
+  NotAction is checked unless NotAction lists a matching action; an empty or unreadable NotAction is
+  checked. A role with no trust policy (absent, null or an empty string) or with no such statement
+  is skipped; a trust policy that is present but is not a policy document object, or cannot be
+  parsed into one, fails. The aud and sub conditions count only under StringEquals or StringLike,
+  with or without ForAnyValue.
   ForAllValues and IfExists forms do not count, because they also match when the claim is absent.
   Under one such operator every aud value must be sts.amazonaws.com, and under one such operator
   every sub value must have the form repo:OWNER/REPO, optionally followed by a colon and more, with
