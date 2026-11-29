@@ -44,6 +44,10 @@ jobs:
       - name: Check rules
         run: ./scripts/check-rules.sh
 
+      # Claude is stubbed and nothing is installed: these exercise the OPA sandbox only.
+      - name: Test rule drafting script
+        run: python3 -m unittest discover -s scripts -p "test_*.py"
+
   terraform:
     name: Terraform (${{ matrix.terraform }})
     runs-on: ubuntu-latest

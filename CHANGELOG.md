@@ -15,6 +15,10 @@ uses [Semantic Versioning](https://semver.org/).
 - `ebs-volume-encrypted`: EBS volumes must be encrypted (SC-28, SC-28(1)).
 - `cloudwatch-log-group-retention-kms`: log groups must use a KMS key and
   keep logs at least 365 days or never expire (AU-9, AU-11).
+- `scripts/draft_rule.py`: Claude drafts a rule's `policy.rego` from its
+  `rule.yaml` without seeing the tests. `draft` writes the file only when
+  every human-written test passes; `eval` scores drafts of the existing rules
+  on their own tests. Drafts run in an OPA sandbox with no network.
 
 ## [0.2.0] - 2026-10-17
 
