@@ -90,3 +90,8 @@ test_logging_service_on_other_bucket_fails if {
 	p := {"Statement": [{"Effect": "Allow", "Principal": {"Service": "logging.s3.amazonaws.com"}, "Action": "s3:PutObject", "Resource": "arn:aws:s3:::other/*"}]}
 	wiz.result == "fail" with input as object.union(enc("AES256", ""), {"Policy": p})
 }
+
+test_access_log_destination_json_leading_space_with_percent_skips if {
+	p := {"Statement": [object.union(log_policy.Statement[0], {"Sid": "100%"})]}
+	wiz.result == "skip" with input as object.union(enc("AES256", ""), {"Policy": concat("", [" ", json.marshal(p)])})
+}

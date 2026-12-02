@@ -28,8 +28,8 @@ policy_raw := p if {
 	p != ""
 }
 
-# IAM-style APIs return URL-encoded documents; plain JSON starts with "{".
-decoded_text(s) := s if startswith(s, "{")
+# IAM-style APIs return URL-encoded documents. Valid JSON is never decoded: "%XX" in it is literal to AWS.
+decoded_text(s) := s if json.is_valid(s)
 
 else := urlquery.decode(s)
 

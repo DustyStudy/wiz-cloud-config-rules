@@ -280,3 +280,10 @@ test_document_null_skips if {
 test_document_empty_string_skips if {
 	wiz.result == "skip" with input as {"AssumeRolePolicyDocument": ""}
 }
+
+# Plain JSON with leading whitespace is parsed as JSON, not URL-decoded.
+test_json_leading_space_with_percent_passes if {
+	s := object.union(pinned("StringEquals", "repo:org/app:ref:refs/heads/main"), {"Sid": "100%"})
+	doc := {"Version": "2012-10-17", "Statement": [s]}
+	wiz.result == "pass" with input as {"AssumeRolePolicyDocument": concat("", ["\n ", json.marshal(doc)])}
+}
