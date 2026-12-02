@@ -22,5 +22,11 @@ for dir in rules/aws/*/; do
     echo "coverage: $(jq -r .coverage "${coverage}" 2>/dev/null)%" >&2
     status=1
   fi
+  # opa test reads a built-in error as undefined; a runtime that stops on one (strict mode) would not.
+  if ! echo '{"Policy":"%zz","AssumeRolePolicyDocument":"{%"}' |
+    opa eval --strict-builtin-errors --stdin-input -d "${dir}" 'data.wiz.result' >/dev/null; then
+    echo "built-in error on a malformed policy string in ${dir}" >&2
+    status=1
+  fi
 done
 exit "${status}"

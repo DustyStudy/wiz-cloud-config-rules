@@ -228,8 +228,8 @@ def plan_tests(test_file: Path) -> dict[str, str]:
     # data.wiz.result as `wiz.result`, `<alias>.result` or written out in full
     results = [{"type": "ref", "value": [{"type": "var", "value": n}, RESULT]} for n in names]
     results.append({"type": "ref", "value": [DATA, WIZ, RESULT]})
-    # `import data.wiz.result as verdict` names the result itself
-    results += [{"type": "var", "value": i["alias"]} for i in imports if i["path"]["value"] == [DATA, WIZ, RESULT] and i.get("alias")]
+    # `import data.wiz.result [as verdict]` names the result itself
+    results += [{"type": "var", "value": i.get("alias") or "result"} for i in imports if i["path"]["value"] == [DATA, WIZ, RESULT]]
     plan = {}
     for rule in ast.get("rules", []):
         name = str(rule["head"].get("name") or rule["head"]["ref"][0]["value"])

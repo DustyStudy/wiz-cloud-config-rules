@@ -382,9 +382,10 @@ class SandboxTest(unittest.TestCase):
             self.assertIn("test_both", str(caught.exception))
         path.write_text(head + 'test_fail if {\n\twiz.result = "fail"\n}\n', encoding="utf-8")
         self.assertEqual(dr.plan_tests(path), {"test_fail": "fail"})
-        path.write_text(head + "import data.wiz.result as verdict\n\ntest_both if {\n\tverdict == \"fail\"\n" + message, encoding="utf-8")
-        with self.assertRaises(dr.SetupError):
-            dr.plan_tests(path)
+        for imp, name in (("import data.wiz.result as verdict", "verdict"), ("import data.wiz.result", "result")):
+            path.write_text(head + imp + "\n\ntest_both if {\n\t" + name + " == \"fail\"\n" + message, encoding="utf-8")
+            with self.assertRaises(dr.SetupError, msg=imp):
+                dr.plan_tests(path)
         # a variable named fail is not the literal "fail"
         path.write_text(head + 'test_var if {\n\tfail := "pass"\n\tdata.wiz.result = fail\n}\n', encoding="utf-8")
         self.assertEqual(dr.plan_tests(path), {"test_var": "other"})

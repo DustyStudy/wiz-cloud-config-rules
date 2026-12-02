@@ -170,10 +170,11 @@ Each rule gets three tags: `source = wiz-cloud-config-rules`, `rule_id`, and
 - `cloudtrail-integrity` checks configuration. It does not show that the
   trail is logging; use `aws cloudtrail get-trail-status` for that.
 - `iam-github-oidc-trust-pinned` checks the public GitHub issuer
-  `token.actions.githubusercontent.com` only. A statement that trusts a
-  GitHub Enterprise issuer (`token.actions.githubusercontent.com/<enterprise>`)
-  is not checked, so a role whose only GitHub trust is such an issuer is
-  skipped.
+  `token.actions.githubusercontent.com` only. A statement whose federated
+  principals are all GitHub Enterprise issuers
+  (`token.actions.githubusercontent.com/<enterprise>`) is not checked, so a
+  role whose only GitHub trust is such an issuer is skipped. A statement that
+  also lists the public issuer is checked.
 - Rules use common OPA built-ins (`json.unmarshal`, `urlquery.decode`,
   `object.get`, `array.concat`, `glob.match` and string functions). The Wiz runtime's
   built-in support is confirmed in step 2.
