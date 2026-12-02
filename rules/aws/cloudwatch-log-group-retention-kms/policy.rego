@@ -6,6 +6,7 @@ import future.keywords.in
 # field returns obj[pascal] if present (even false/null), else obj[camel]; undefined if neither.
 field(obj, pascal, camel) := v if {
 	v := obj[pascal]
+	v != null
 } else := v if {
 	v := obj[camel]
 }
@@ -30,7 +31,11 @@ short_retention if {
 
 short_retention if not is_number(retention)
 
-has_key if fieldd(input, "KmsKeyId", "kmsKeyId", "") != ""
+has_key if {
+	k := fieldd(input, "KmsKeyId", "kmsKeyId", "")
+	is_string(k)
+	trim_space(k) != ""
+}
 
 gaps := array.concat(
 	[g | short_retention; g := sprintf("retention of at least %d days (is %v)", [min_retention_days, retention])],

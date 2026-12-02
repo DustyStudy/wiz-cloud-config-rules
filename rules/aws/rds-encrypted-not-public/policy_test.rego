@@ -37,3 +37,7 @@ test_public_null_fails if {
 test_all_absent_fails_listing_all if {
 	wiz.currentConfiguration == "DB instance is missing: storage encryption, a KMS key, PubliclyAccessible set to false." with input as {"DBInstanceIdentifier": "app"}
 }
+
+test_non_string_key_fails if {
+	wiz.result == "fail" with input as object.union(db, {"KmsKeyId": false})
+}

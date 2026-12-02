@@ -6,6 +6,7 @@ import future.keywords.in
 # field returns obj[pascal] if present (even false/null), else obj[camel]; undefined if neither.
 field(obj, pascal, camel) := v if {
 	v := obj[pascal]
+	v != null
 } else := v if {
 	v := obj[camel]
 }

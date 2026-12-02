@@ -61,7 +61,7 @@ Status: PASS, FAIL, OPEN (not yet run), BLOCKED (needs the owner).
 | ID | Source | Finding | Status | Fix / evidence |
 |---|---|---|---|---|
 | F1 | S1 review | `s3-deny-insecure-transport`, `s3-default-encryption-cmk`, `iam-github-oidc-trust-pinned`: a JSON policy string with leading whitespace was URL-decoded, so `"f%61lse"` read as `false` and a non-denying policy passed; a `%` in a Sid made a compliant policy fail | FIXED | `decoded_text` decodes only text that is not valid JSON. 4 regression tests failed before, pass after |
-| F2 | S1 review | `s3-deny-insecure-transport` ignores the ARN region and account fields, so `arn:aws:s3:us-east-1:111122223333:b` counts as the bucket | NOT A BUG (accepted) | S3 rejects bucket-policy resources with a region or account; unreachable from real data |
+| F2 | S1 review | `s3-deny-insecure-transport` ignores the ARN region and account fields, so `arn:aws:s3:us-east-1:111122223333:b` counts as the bucket | ACCEPTED RISK (owner review) | Not reproduced against AWS. S3 bucket ARNs carry no region or account, and PutBucketPolicy is expected to reject such a resource; unverified here |
 
 ## Decisions
 

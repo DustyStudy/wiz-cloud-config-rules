@@ -6,6 +6,7 @@ import future.keywords.in
 # field returns obj[pascal] if present (even false/null), else obj[camel]; undefined if neither.
 field(obj, pascal, camel) := v if {
 	v := obj[pascal]
+	v != null
 } else := v if {
 	v := obj[camel]
 }
@@ -18,7 +19,11 @@ fieldd(obj, pascal, camel, d) := v if {
 
 validation_on if fieldd(input, "LogFileValidationEnabled", "logFileValidationEnabled", false) == true
 
-kms_on if fieldd(input, "KmsKeyId", "kmsKeyId", "") != ""
+kms_on if {
+	k := fieldd(input, "KmsKeyId", "kmsKeyId", "")
+	is_string(k)
+	trim_space(k) != ""
+}
 
 multi_region if fieldd(input, "IsMultiRegionTrail", "isMultiRegionTrail", false) == true
 

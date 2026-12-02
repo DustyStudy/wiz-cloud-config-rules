@@ -287,3 +287,14 @@ test_json_leading_space_with_percent_passes if {
 	doc := {"Version": "2012-10-17", "Statement": [s]}
 	wiz.result == "pass" with input as {"AssumeRolePolicyDocument": concat("", ["\n ", json.marshal(doc)])}
 }
+
+# A null or empty PascalCase document must not hide the lowerCamel one.
+unpinned_doc := {"Statement": [stmt({"StringEquals": aud})]}
+
+test_null_pascal_document_falls_back_to_camel_fails if {
+	wiz.result == "fail" with input as {"AssumeRolePolicyDocument": null, "assumeRolePolicyDocument": unpinned_doc}
+}
+
+test_empty_pascal_document_falls_back_to_camel_fails if {
+	wiz.result == "fail" with input as {"AssumeRolePolicyDocument": "", "assumeRolePolicyDocument": unpinned_doc}
+}

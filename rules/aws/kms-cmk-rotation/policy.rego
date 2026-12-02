@@ -6,6 +6,7 @@ import future.keywords.in
 # field returns obj[pascal] if present (even false/null), else obj[camel]; undefined if neither.
 field(obj, pascal, camel) := v if {
 	v := obj[pascal]
+	v != null
 } else := v if {
 	v := obj[camel]
 }
@@ -35,7 +36,10 @@ rotation_enabled := fieldd(input, "KeyRotationEnabled", "keyRotationEnabled", fa
 period := fieldd(input, "RotationPeriodInDays", "rotationPeriodInDays", 365)
 
 # A supplied period that is not a number fails rather than falling through to pass.
-period_ok if to_number(period) <= 365
+period_ok if {
+	not is_boolean(period) # to_number(true) is 1
+	to_number(period) <= 365
+}
 
 default result := "pass"
 

@@ -6,6 +6,7 @@ import future.keywords.in
 # field returns obj[pascal] if present (even false/null), else obj[camel]; undefined if neither.
 field(obj, pascal, camel) := v if {
 	v := obj[pascal]
+	v != null
 } else := v if {
 	v := obj[camel]
 }
@@ -58,7 +59,7 @@ public(p) if {
 	broad(fieldd(r, "CidrIpv6", "cidrIpv6", ""), 7, "::")
 }
 
-protocol(p) := lower(sprintf("%v", [fieldd(p, "IpProtocol", "ipProtocol", "")]))
+protocol(p) := lower(trim_space(sprintf("%v", [fieldd(p, "IpProtocol", "ipProtocol", "")])))
 
 reaches(p, _) if protocol(p) in all_protocols
 

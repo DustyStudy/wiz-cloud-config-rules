@@ -8,6 +8,7 @@ import future.keywords.in
 # field returns obj[pascal] if present (even false/null), else obj[camel]; undefined if neither.
 field(obj, pascal, camel) := v if {
 	v := obj[pascal]
+	v != null
 } else := v if {
 	v := obj[camel]
 }
@@ -25,7 +26,11 @@ else := [x]
 
 # policy_raw is the raw document (string or object); undefined when absent, null or empty.
 policy_raw := p if {
-	p := field(input, "AssumeRolePolicyDocument", "assumeRolePolicyDocument")
+	p := input.AssumeRolePolicyDocument
+	p != null
+	p != ""
+} else := p if {
+	p := input.assumeRolePolicyDocument
 	p != null
 	p != ""
 }
