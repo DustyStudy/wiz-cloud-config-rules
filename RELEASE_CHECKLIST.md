@@ -63,6 +63,16 @@ Status: PASS, FAIL, OPEN (not yet run), BLOCKED (needs the owner).
 | F1 | S1 review | `s3-deny-insecure-transport`, `s3-default-encryption-cmk`, `iam-github-oidc-trust-pinned`: a JSON policy string with leading whitespace was URL-decoded, so `"f%61lse"` read as `false` and a non-denying policy passed; a `%` in a Sid made a compliant policy fail | FIXED | `decoded_text` decodes only text that is not valid JSON. 4 regression tests failed before, pass after |
 | F2 | S1 review | `s3-deny-insecure-transport` ignores the ARN region and account fields, so `arn:aws:s3:us-east-1:111122223333:b` counts as the bucket | ACCEPTED RISK (owner review) | Not reproduced against AWS. S3 bucket ARNs carry no region or account, and PutBucketPolicy is expected to reject such a resource; unverified here |
 
+| F3 | S2 review | All rules: a null PascalCase key hid the lowerCamel value; sg passed `IpRanges: null` + `ipRanges: 0.0.0.0/0`, kms/log group passed, kms and OIDC skipped (OIDC also on `""`) | FIXED | `field()` skips null; OIDC `policy_raw` checks each key. 7 regression tests failed before, pass after (`e641031`) |
+| F4 | S2 review | cloudtrail, rds, log group: `KmsKeyId: false` or `" "` counted as a key | FIXED | requires a non-blank string; 4 regression tests (`e641031`) |
+| F5 | S2 review | kms: `RotationPeriodInDays: true` read as 1 day and passed | FIXED | booleans fail; regression test (`e641031`) |
+| F6 | S2 review | sg: `IpProtocol: " tcp"` ignored | FIXED | trimmed; regression test (`e641031`) |
+| F7 | S3 review | `draft_rule.py plan_tests`: `wiz.result = ...`, an aliased `data.wiz` or `data.wiz.result` with message text was filed as wording, not refused, so a wrong draft could be written | FIXED | every spelling of the result counts; mixed tests refused. New unit test fails on old code, passes after; plans for the 13 rules byte-identical before and after |
+| F8 | S3 review | `scripts/requirements.txt` had no Dependabot updates | FIXED | pip entry for `/scripts` (`953209c`) |
+| F9 | S3 review | Wiz provider unbounded `>= 1.28` | FIXED | `~> 1.28` in module and example (`953209c`) |
+| F10 | S2 review | OIDC rule skips roles trusting a GitHub Enterprise issuer (`.../<enterprise>`) | OPEN (owner decision) | Documented as a known limit in the README; extending the rule is a scope change |
+| F11 | S3 review | requirements tree includes `httpx2`, `httpcore2`, `httpx2-jsfetch`, `truststore` | NOT A BUG | PyPI metadata: anthropic 2.14.0 requires `httpx2`; httpx2 requires `httpcore2`, `truststore`, and `httpx2-jsfetch` on emscripten |
+
 ## Decisions
 
 - Version 0.3.0: new rules and new script features are minor-version changes;
