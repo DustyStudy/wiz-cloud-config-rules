@@ -21,6 +21,7 @@ management_ports := [22, 3389]
 
 # num converts to a number, or returns d when the value cannot be parsed (fail closed: d widens the range).
 num(x, d) := n if {
+	not is_boolean(x) # to_number(false) is 0
 	n := to_number(x)
 } else := d
 

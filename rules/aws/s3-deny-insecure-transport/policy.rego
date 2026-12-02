@@ -32,7 +32,10 @@ policy_raw := p if {
 # IAM-style APIs return URL-encoded documents. Valid JSON is never decoded: "%XX" in it is literal to AWS.
 decoded_text(s) := s if json.is_valid(s)
 
-else := urlquery.decode(s)
+# Malformed escapes are left as they are (and fail as unparseable) instead of raising a built-in error.
+else := urlquery.decode(s) if regex.match("^([^%]|%[0-9A-Fa-f]{2})*$", s)
+
+else := s
 
 policy_doc := d if {
 	is_object(policy_raw)

@@ -25,7 +25,10 @@ else := [x]
 # IAM-style APIs return URL-encoded documents. Valid JSON is never decoded: "%XX" in it is literal to AWS.
 decoded_text(s) := s if json.is_valid(s)
 
-else := urlquery.decode(s)
+# Malformed escapes are left as they are (and fail as unparseable) instead of raising a built-in error.
+else := urlquery.decode(s) if regex.match("^([^%]|%[0-9A-Fa-f]{2})*$", s)
+
+else := s
 
 policy_raw := field(input, "Policy", "policy")
 
@@ -74,6 +77,10 @@ key_id := fieldd(defaults[0], "KMSMasterKeyID", "kmsMasterKeyID", "") if count(d
 
 else := ""
 
+key_missing if not is_string(key_id)
+
+key_missing if trim_space(key_id) == ""
+
 aws_managed_key if key_id == "alias/aws/s3"
 
 aws_managed_key if endswith(key_id, ":alias/aws/s3")
@@ -87,7 +94,7 @@ result := "skip" if {
 } else := "fail" if {
 	not algorithm in kms_algorithms
 } else := "fail" if {
-	key_id == ""
+	key_missing
 } else := "fail" if {
 	aws_managed_key
 }
@@ -100,7 +107,7 @@ currentConfiguration := "Default encryption is not configured." if {
 	not algorithm in kms_algorithms
 } else := "Default encryption uses SSE-KMS without a key ID (AWS managed key)." if {
 	result == "fail"
-	key_id == ""
+	key_missing
 } else := "Default encryption uses the AWS managed key aws/s3." if {
 	result == "fail"
 }

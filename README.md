@@ -23,7 +23,7 @@ the included Terraform module.
   scope is skipped. Policy documents are parsed whether Wiz hands them over as an
   object, a JSON string or a URL-encoded string. No rule hard-codes the
   `arn:aws:` partition, so the same rules work in GovCloud.
-- **Result:** 253 `opa test` cases across 13 rules, each policy at 92% line
+- **Result:** 258 `opa test` cases across 13 rules, each policy at 92% line
   coverage or higher (96% counting the test files, as `opa test` reports it),
   checked in OPA v1 and v0-compatible modes. Five
   `terraform test` runs prove the module's wiring on Terraform 1.9.8 and
@@ -170,9 +170,10 @@ Each rule gets three tags: `source = wiz-cloud-config-rules`, `rule_id`, and
 - `cloudtrail-integrity` checks configuration. It does not show that the
   trail is logging; use `aws cloudtrail get-trail-status` for that.
 - `iam-github-oidc-trust-pinned` checks the public GitHub issuer
-  `token.actions.githubusercontent.com` only. A role that trusts a GitHub
-  Enterprise issuer (`token.actions.githubusercontent.com/<enterprise>`) is
-  skipped, not checked.
+  `token.actions.githubusercontent.com` only. A statement that trusts a
+  GitHub Enterprise issuer (`token.actions.githubusercontent.com/<enterprise>`)
+  is not checked, so a role whose only GitHub trust is such an issuer is
+  skipped.
 - Rules use common OPA built-ins (`json.unmarshal`, `urlquery.decode`,
   `object.get`, `array.concat`, `glob.match` and string functions). The Wiz runtime's
   built-in support is confirmed in step 2.

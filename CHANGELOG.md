@@ -97,13 +97,24 @@ uses [Semantic Versioning](https://semver.org/).
   1 day.
 - `sg-no-public-management-ports`: `IpProtocol` is trimmed, so `" tcp"` is
   checked like `tcp`.
-- 253 tests, up from 195.
+- `s3-default-encryption-cmk`: a `KMSMasterKeyID` that is not a non-blank
+  string fails like a missing key ID.
+- `sg-no-public-management-ports`: a boolean port is unreadable, not a
+  number; `ToPort: false` read as 0 and let a public SSH rule pass.
+- `s3-deny-insecure-transport`, `s3-default-encryption-cmk`,
+  `iam-github-oidc-trust-pinned`: a policy string with a malformed `%` escape
+  fails as unparseable instead of raising a `urlquery.decode` error, which
+  stopped evaluation under `--strict-builtin-errors`.
+- 258 tests, up from 195.
 - `draft_rule.py`: a test that compared the result with `=`, through an
   aliased `import data.wiz as w`, or as `data.wiz.result`, next to message
   text, was filed as a wording test instead of being refused, so its result
-  check did not gate `draft`. Every spelling of the result now counts, and any
-  use of it next to message text is refused. `wiz.result = "fail"` alone now
-  counts toward `missed`.
+  check did not gate `draft`. Every spelling of the result now counts
+  (including `import data.wiz.result as <name>`), and any use of it next to
+  message text is refused. `wiz.result = "fail"` alone now counts toward
+  `missed`; a comparison with a variable, even one named `fail`, does not.
+  A test whose own variable is named `wiz` and that names `wiz.result` next to
+  message text is refused too: the check errs toward refusing.
 - The drafting prompt's style example (`kms-cmk-rotation`, and
   `ebs-volume-encrypted` when drafting that rule) carries the null-key fix,
   so the pinned prompt digest changed. Eval scores from before are not

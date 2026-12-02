@@ -1,12 +1,12 @@
 # Release checklist: v0.3.0
 
-Release branch: `release/v0.3.0`. Scope: everything under `[Unreleased]` in
+Release branch: `release/v0.3.0`. Scope: the `[0.3.0]` section of
 `CHANGELOG.md` (four FedRAMP gap rules, rule detection fixes, the rule
 drafting script) plus the open Dependabot bump (#13).
 
 Supported environments, from the README and CI: OPA 1.21.2 in v1 (`--strict`)
 and `--v0-compatible` modes; Terraform 1.9.8 and 1.16.4 with
-`tf.app.wiz.io/wizsec/wiz` >= 1.28; Python 3 for `scripts/draft_rule.py`.
+`tf.app.wiz.io/wizsec/wiz` `~> 1.28` (1.x from 1.28); Python 3 for `scripts/draft_rule.py`.
 
 Local runs use WSL Ubuntu with the CI-pinned binaries (OPA 1.21.2 checked
 against the CI SHA-256, Terraform from releases.hashicorp.com checked against

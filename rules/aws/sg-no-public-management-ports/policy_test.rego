@@ -184,3 +184,14 @@ test_protocol_with_spaces_fails if {
 	p := {"IpProtocol": " tcp ", "FromPort": 22, "ToPort": 22, "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}
 	wiz.result == "fail" with input as sg([p])
 }
+
+# An unreadable upper bound is the full range: to_number(false) is 0, not unreadable.
+test_boolean_to_port_fails if {
+	p := {"IpProtocol": "tcp", "FromPort": 22, "ToPort": null, "toPort": false, "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}
+	wiz.result == "fail" with input as sg([p])
+}
+
+test_boolean_pascal_to_port_fails if {
+	p := {"IpProtocol": "tcp", "FromPort": 22, "ToPort": false, "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}
+	wiz.result == "fail" with input as sg([p])
+}
