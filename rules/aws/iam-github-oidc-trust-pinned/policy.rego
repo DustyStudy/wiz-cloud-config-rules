@@ -5,20 +5,6 @@ import future.keywords.every
 import future.keywords.if
 import future.keywords.in
 
-# field returns obj[pascal] if present (even false/null), else obj[camel]; undefined if neither.
-field(obj, pascal, camel) := v if {
-	v := obj[pascal]
-	v != null
-} else := v if {
-	v := obj[camel]
-}
-
-# fieldd is field with a default when neither key exists or the value is null.
-fieldd(obj, pascal, camel, d) := v if {
-	v := field(obj, pascal, camel)
-	v != null
-} else := d
-
 # as_list normalizes a single value or a list to a list.
 as_list(x) := x if is_array(x)
 
