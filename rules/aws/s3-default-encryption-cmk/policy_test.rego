@@ -110,3 +110,12 @@ test_null_pascal_key_id_blank_camel_fails if {
 test_non_string_key_id_fails if {
 	wiz.result == "fail" with input as enc("aws:kms", {"id": "k"})
 }
+
+test_access_log_destination_url_encoded_skips if {
+	wiz.result == "skip" with input as object.union(enc("AES256", ""), {"Policy": urlquery.encode(json.marshal(log_policy))})
+}
+
+# A malformed escape is unparseable, not a built-in error, so the bucket is still checked.
+test_malformed_escape_policy_still_checked_fails if {
+	wiz.result == "fail" with input as object.union(enc("AES256", ""), {"Policy": "%zz"})
+}

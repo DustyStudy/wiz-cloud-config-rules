@@ -105,7 +105,7 @@ uses [Semantic Versioning](https://semver.org/).
   `iam-github-oidc-trust-pinned`: a policy string with a malformed `%` escape
   fails as unparseable instead of raising a `urlquery.decode` error, which
   stopped evaluation under `--strict-builtin-errors`.
-- 258 tests, up from 195.
+- 262 tests, up from 195.
 - `draft_rule.py`: a test that compared the result with `=`, through an
   aliased `import data.wiz as w`, or as `data.wiz.result`, next to message
   text, was filed as a wording test instead of being refused, so its result

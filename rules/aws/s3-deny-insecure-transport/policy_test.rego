@@ -181,3 +181,7 @@ test_json_leading_space_with_percent_passes if {
 	s := object.union(good, {"Sid": "100%"})
 	wiz.result == "pass" with input as {"Name": "b", "Policy": concat("", [" ", json.marshal(pol([s]))])}
 }
+
+test_malformed_escape_policy_fails if {
+	wiz.result == "fail" with input as {"Name": "b", "Policy": "%zz"}
+}

@@ -23,7 +23,7 @@ the included Terraform module.
   scope is skipped. Policy documents are parsed whether Wiz hands them over as an
   object, a JSON string or a URL-encoded string. No rule hard-codes the
   `arn:aws:` partition, so the same rules work in GovCloud.
-- **Result:** 258 `opa test` cases across 13 rules, each policy at 92% line
+- **Result:** 262 `opa test` cases across 13 rules, each policy at 92% line
   coverage or higher (96% counting the test files, as `opa test` reports it),
   checked in OPA v1 and v0-compatible modes. Five
   `terraform test` runs prove the module's wiring on Terraform 1.9.8 and

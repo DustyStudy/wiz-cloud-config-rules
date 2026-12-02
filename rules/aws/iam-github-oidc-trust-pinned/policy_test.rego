@@ -298,3 +298,7 @@ test_null_pascal_document_falls_back_to_camel_fails if {
 test_empty_pascal_document_falls_back_to_camel_fails if {
 	wiz.result == "fail" with input as {"AssumeRolePolicyDocument": "", "assumeRolePolicyDocument": unpinned_doc}
 }
+
+test_malformed_escape_document_fails if {
+	wiz.result == "fail" with input as {"AssumeRolePolicyDocument": "{%"}
+}
