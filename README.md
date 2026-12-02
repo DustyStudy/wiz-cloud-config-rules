@@ -133,6 +133,19 @@ Each rule gets three tags: `source = wiz-cloud-config-rules`, `rule_id`, and
 
 ## Validation status
 
+**Latest results (v0.3.0 release candidate, 2026-12-02)**
+
+| Check | Result |
+|---|---|
+| `./scripts/check-rules.sh` (fmt, `opa check` v1 and v0, tests, coverage, strict built-in errors) | pass, 262 tests |
+| Lowest policy line coverage | 92.9% (96.4% counting the test file, as `opa test` reports it) |
+| `draft_rule.py` unit tests (Claude stubbed) | 32 pass |
+| `terraform fmt`, `validate`, `terraform test` on 1.9.8 and 1.16.4 (mocked provider) | 5 of 5 pass on each |
+| Against a real Wiz tenant | not run |
+
+Evidence and the review findings fixed in this release are in
+[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+
 **Verified offline**
 
 - `opa test` runs every pass, fail and skip case, including absent and null
