@@ -5,19 +5,6 @@ import future.keywords.every
 import future.keywords.if
 import future.keywords.in
 
-# field returns obj[pascal] if present (even false/null), else obj[camel]; undefined if neither.
-field(obj, pascal, camel) := v if {
-	v := obj[pascal]
-} else := v if {
-	v := obj[camel]
-}
-
-# fieldd is field with a default when neither key exists or the value is null.
-fieldd(obj, pascal, camel, d) := v if {
-	v := field(obj, pascal, camel)
-	v != null
-} else := d
-
 # as_list normalizes a single value or a list to a list.
 as_list(x) := x if is_array(x)
 
@@ -25,15 +12,22 @@ else := [x]
 
 # policy_raw is the raw document (string or object); undefined when absent, null or empty.
 policy_raw := p if {
-	p := field(input, "AssumeRolePolicyDocument", "assumeRolePolicyDocument")
+	p := input.AssumeRolePolicyDocument
+	p != null
+	p != ""
+} else := p if {
+	p := input.assumeRolePolicyDocument
 	p != null
 	p != ""
 }
 
-# IAM-style APIs return URL-encoded documents; plain JSON starts with "{".
-decoded_text(s) := s if startswith(s, "{")
+# IAM-style APIs return URL-encoded documents. Valid JSON is never decoded: "%XX" in it is literal to AWS.
+decoded_text(s) := s if json.is_valid(s)
 
-else := urlquery.decode(s)
+# Malformed escapes are left as they are (and fail as unparseable) instead of raising a built-in error.
+else := urlquery.decode(s) if regex.match("^([^%]|%[0-9A-Fa-f]{2})*$", s)
+
+else := s
 
 policy_doc := d if {
 	is_object(policy_raw)

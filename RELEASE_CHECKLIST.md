@@ -1,0 +1,111 @@
+# Release checklist: v0.3.0
+
+Release branch: `release/v0.3.0`, draft PR
+[#20](https://github.com/DustyStudy/wiz-cloud-config-rules/pull/20). Scope:
+the `[0.3.0]` section of `CHANGELOG.md` (four FedRAMP gap rules, rule
+detection fixes, the rule drafting script) plus the open Dependabot bump (#13).
+
+Supported environments, from the README and CI: OPA 1.21.2 in v1 (`--strict`)
+and `--v0-compatible` modes; Terraform 1.9.8 and 1.16.4 with
+`tf.app.wiz.io/wizsec/wiz` `~> 1.28` (1.x from 1.28); Python 3 for
+`scripts/draft_rule.py`.
+
+Local runs use WSL Ubuntu with the CI-pinned binaries (OPA 1.21.2 checked
+against the CI SHA-256, Terraform from releases.hashicorp.com checked against
+its SHA256SUMS). Windows Application Control blocks the native `opa.exe` and
+the Wiz provider binary on this machine. Final runs are from a fresh
+`git clone` of the pushed branch.
+
+Status: PASS, FAIL, OPEN (not yet run), BLOCKED (needs the owner).
+
+## Gates
+
+Baseline: `eb53eb1` (main). Candidate: `9b2a6c3` plus the docs-only commit
+that records this evidence.
+
+| # | Check | Expected | Baseline | Candidate | Evidence |
+|---|---|---|---|---|---|
+| G1 | `./scripts/check-rules.sh` | exit 0: fmt, check v1 + v0, tests, coverage >= 90, strict built-in errors | PASS | PASS | fresh clone of `9b2a6c3`, rc 0 |
+| G2 | `opa test` per rule | all pass | 236 PASS | 262 PASS | sum of per-rule PASS counts |
+| G3 | README coverage claim | each policy >= 92%, >= 96% with tests | PASS (92.3 / 96.3) | PASS (92.9 / 96.4) | `opa test --coverage` per rule |
+| G4 | `python3 -m unittest discover -s scripts` | all pass, Claude stubbed | 31 PASS | 32 PASS | |
+| G5 | `terraform fmt -check -recursive` | clean | PASS | PASS | 1.9.8 and 1.16.4 |
+| G6 | module + example `init`/`validate` | valid | PASS | PASS | 1.9.8 and 1.16.4 |
+| G7 | `terraform -chdir=terraform test` (mocked provider) | 5 pass | PASS | PASS | 1.9.8 and 1.16.4 |
+| G8 | GitHub CI + Security Scan + CodeQL on the PR head | all green | PASS (main) | PASS | 11 of 11 checks on `9b2a6c3`: Rego, Terraform 1.9.8 and 1.16.4, Gitleaks, Checkov, Trivy (x2), zizmor, CodeQL (x3) |
+| G9 | Dependabot #13 (harden-runner 2.22.4 -> 2.23.0) | SHA is the v2.23.0 tag | n/a | PASS | `aebdcf6` = tag v2.23.0, cherry-picked as `94db9f0` |
+| G10 | Strict built-in check catches an unguarded decoder | check-rules fails | n/a | PASS | guard removed in a copy: rc 1, "built-in error on a malformed policy string" |
+
+## Security
+
+| # | Check | Expected | Status | Evidence |
+|---|---|---|---|---|
+| S1 | Rego false-negative review, S3 rules | no confirmed bypass left open | PASS | F1 fixed; F2 accepted, see below |
+| S2 | Rego false-negative review, other rules | no confirmed bypass left open | PASS | F3-F6 fixed; F10 documented, owner decision |
+| S3 | `draft_rule.py` sandbox for untrusted model output | no escape, no forged pass, no env leak | PASS | reviewer probes: schema `$ref`, network and env built-ins, forged `test_*` rules, path traversal, hangs, overwrite all refused; F7 fixed |
+| S4 | Terraform module inputs | no input silently weakens a rule | PASS | `merge` puts `folder`/`policy` last; id, severity and native-type checks present; F9 fixed |
+| S5 | Workflows: least privilege, pinned SHAs, verified downloads | yes | PASS | `contents: read`; scan adds `security-events: write`, `actions: read`; all actions SHA-pinned; OPA sha256-checked; no `run:` injection |
+| S6 | Gitleaks, Checkov, Trivy, zizmor, CodeQL (CI) | green | PASS | run in CI only, per repo policy |
+| S7 | Independent regression review of the integrated diff (Codex) | no open confirmed finding | PASS | first pass: F12-F17; confirm pass: F18-F20; all fixed |
+
+## Release artifacts
+
+| # | Check | Expected | Status | Evidence |
+|---|---|---|---|---|
+| R1 | CHANGELOG `[0.3.0]` section with date and compare links | present | PASS | |
+| R2 | README module `ref`, test counts, latest results | current | PASS | `ref=v0.3.0`, 262 tests |
+| R3 | Final full suite on the exact release commit from a fresh checkout | all gates pass | PASS | G1-G7 on `9b2a6c3` |
+| R4 | Merge PR #20, tag `v0.3.0`, GitHub release | published | BLOCKED | needs owner approval |
+
+## Live checks (owner environment)
+
+| # | Check | Status | Notes |
+|---|---|---|---|
+| L1 | Rules load and evaluate in a real Wiz tenant (native types, field names, OPA built-ins, whether Wiz uses strict built-in errors) | BLOCKED | No Wiz tenant access. README "Confirm on first use" covers it. |
+| L2 | `terraform apply` of the module against a Wiz tenant | BLOCKED | Same. Only the mocked-provider tests run here. |
+
+## Findings
+
+| ID | Source | Finding | Status | Fix / evidence |
+|---|---|---|---|---|
+| F1 | S1 review | `s3-deny-insecure-transport`, `s3-default-encryption-cmk`, `iam-github-oidc-trust-pinned`: a JSON policy string with leading whitespace was URL-decoded, so `"f%61lse"` read as `false` and a non-denying policy passed; a `%` in a Sid made a compliant policy fail | FIXED | `decoded_text` decodes only text that is not valid JSON. 4 regression tests failed before, pass after (`f4d51ed`) |
+| F2 | S1 review | `s3-deny-insecure-transport` ignores the ARN region and account fields, so `arn:aws:s3:us-east-1:111122223333:b` counts as the bucket | ACCEPTED RISK (owner review) | Not reproduced against AWS. S3 bucket ARNs carry no region or account, and PutBucketPolicy is expected to reject such a resource; unverified here |
+| F3 | S2 review | All rules: a null PascalCase key hid the lowerCamel value; sg passed `IpRanges: null` + `ipRanges: 0.0.0.0/0`, kms/log group passed, kms and OIDC skipped (OIDC also on `""`) | FIXED | `field()` skips null; OIDC `policy_raw` checks each key. 7 regression tests failed before, pass after (`e641031`) |
+| F4 | S2 review | cloudtrail, rds, log group: `KmsKeyId: false` or `" "` counted as a key | FIXED | requires a non-blank string; 4 regression tests (`e641031`) |
+| F5 | S2 review | kms: `RotationPeriodInDays: true` read as 1 day and passed | FIXED | booleans fail; regression test (`e641031`) |
+| F6 | S2 review | sg: `IpProtocol: " tcp"` ignored | FIXED | trimmed; regression test (`e641031`) |
+| F7 | S3 review | `draft_rule.py plan_tests`: `wiz.result = ...`, an aliased `data.wiz` or `data.wiz.result` with message text was filed as wording, not refused, so a wrong draft could be written | FIXED | every spelling of the result counts; mixed tests refused. Unit test fails on old code, passes after; plans for all rule tests identical before and after (`4502484`) |
+| F8 | S3 review | `scripts/requirements.txt` had no Dependabot updates | FIXED | pip entry for `/scripts` (`953209c`) |
+| F9 | S3 review | Wiz provider unbounded `>= 1.28` | FIXED | `~> 1.28` in module and example (`953209c`) |
+| F10 | S2 review | OIDC rule does not check statements whose federated principals are all GitHub Enterprise issuers (`.../<enterprise>`), so such roles skip | OPEN (owner decision) | Documented as a known limit in the README; extending the rule is a scope change |
+| F11 | S3 review | requirements tree includes `httpx2`, `httpcore2`, `httpx2-jsfetch`, `truststore` | NOT A BUG | PyPI metadata: anthropic 2.14.0 requires `httpx2`; httpx2 requires `httpcore2`, `truststore`, and `httpx2-jsfetch` on emscripten |
+| F12 | Own verification | After F3, `field`/`fieldd` were dead code in the OIDC rule (policy coverage 91.1%); the helper comment in all rules still said null wins | FIXED | removed; comment corrected; prompt digest re-pinned (`9dc80ab`) |
+| F13 | Codex | Regression from F3: `s3-default-encryption-cmk` passed `KMSMasterKeyID: null` + `kmsMasterKeyID: " "` | FIXED | key ID must be a non-blank string; 3 regression tests (`ddcf494`) |
+| F14 | Codex | Regression from F3, also pre-existing for `ToPort: false`: sg read a boolean port as 0, so a public SSH rule passed | FIXED | `num()` rejects booleans; 2 regression tests (`ddcf494`) |
+| F15 | Codex | Malformed `%` escapes raised a `urlquery.decode` error under `--strict-builtin-errors` (pre-existing for strings not starting with `{`) | FIXED | regex guard before decoding; strict probes errored before, return `fail` after (`ddcf494`); G10 makes it a gate (`9b2a6c3`) |
+| F16 | Codex | `plan_tests`: `import data.wiz.result as <name>` not counted; a variable named `fail` counted as the literal | FIXED | unit tests fail before, pass after (`ddcf494`) |
+| F17 | Codex | Docs: README GitHub Enterprise wording, checklist provider range and changelog section | FIXED | (`ddcf494`, `9b2a6c3`) |
+| F18 | Codex confirm | `import data.wiz.result` without an alias not counted | FIXED | default name `result`; unit test (`9b2a6c3`) |
+| F19 | Codex confirm | Malformed-escape tests passed without the guard (opa test reads built-in errors as undefined) | FIXED | G10 strict check in `check-rules.sh` (`9b2a6c3`) |
+| F20 | Own verification | `s3-default-encryption-cmk` coverage fell to 91.7% after F13/F15 | FIXED | tests for URL-encoded and malformed policy strings (`8fea796`) |
+| F21 | Codex | A test whose own variable is named `wiz` and names `wiz.result` next to message text is refused | ACCEPTED (fail-closed) | Errs toward refusing a test; noted in the CHANGELOG |
+
+## Decisions
+
+- Version 0.3.0: new rules and new script features are minor-version changes;
+  no module variable or output changed.
+- Dependabot #13 is integrated on the release branch by cherry-pick, so the
+  release PR carries it; #13 closes when the release PR merges.
+- The provider constraint is narrowed to `~> 1.28`. Anyone already on a 2.x
+  provider (none exists today) would need to stay on v0.2.0 or wait for a
+  module release that supports it.
+- A boolean where a number, key ID or port belongs is treated as unreadable,
+  matching each rule's "missing or unreadable" wording.
+- The drafting prompt digest changed twice because its style example rules
+  changed. Eval scores from before this release are not comparable.
+- Auto-fix could not be turned on for PR #20: the app could not match the
+  repository to this session's folders.
+
+## AWS resources
+
+None created. All checks ran locally or in GitHub Actions; nothing to clean up.

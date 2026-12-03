@@ -6,6 +6,8 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-02
+
 ### Added
 
 - `s3-block-public-access`: all four bucket-level Block Public Access
@@ -53,6 +55,10 @@ uses [Semantic Versioning](https://semver.org/).
 - `draft_rule.py` asks for up to 64,000 output tokens on every model, up from
   16,000, which ended long drafts early, and streams the reply as the SDK
   requires for that limit. Worst-case output cost per draft is in the README.
+- The module and example require the Wiz provider `~> 1.28` (1.x from 1.28),
+  not `>= 1.28`, so a future 2.x is not picked up unreviewed.
+- Dependabot now updates the hash-pinned packages in
+  `scripts/requirements.txt`. `step-security/harden-runner` is 2.23.0.
 - `results.json` from `eval --save` adds `stop_reason` and `reported_model` to
   each row, so a reply cut at the limit, a refusal and an API error can be
   told apart. The existing keys are unchanged.
@@ -72,7 +78,47 @@ uses [Semantic Versioning](https://semver.org/).
   longer are still not added together.
 - `s3-server-access-logging`: a target bucket that is not a non-empty string
   (number, boolean, object, list, only spaces) fails.
-- 236 tests, up from 195.
+- `s3-deny-insecure-transport`: a JSON policy string with leading
+  whitespace was URL-decoded before parsing, so a literal `"f%61lse"` read as
+  `false` and a policy that does not deny HTTP passed. Valid JSON is now never
+  URL-decoded. The same parser in `s3-default-encryption-cmk` and
+  `iam-github-oidc-trust-pinned` is fixed; there it made a compliant policy
+  with a `%` in it fail.
+- All rules: a PascalCase key that is present but null no longer hides the
+  lowerCamel key. Before, `IpRanges: null` next to `ipRanges` with
+  `0.0.0.0/0` passed `sg-no-public-management-ports`, and similar inputs
+  passed or skipped `kms-cmk-rotation`, `cloudwatch-log-group-retention-kms`
+  and `iam-github-oidc-trust-pinned` (also for an empty
+  `AssumeRolePolicyDocument`).
+- `cloudtrail-integrity`, `rds-encrypted-not-public`,
+  `cloudwatch-log-group-retention-kms`: a `KmsKeyId` that is not a non-blank
+  string (`false`, `" "`) counts as no key.
+- `kms-cmk-rotation`: a boolean `RotationPeriodInDays` fails; `true` read as
+  1 day.
+- `sg-no-public-management-ports`: `IpProtocol` is trimmed, so `" tcp"` is
+  checked like `tcp`.
+- `s3-default-encryption-cmk`: a `KMSMasterKeyID` that is not a non-blank
+  string fails like a missing key ID.
+- `sg-no-public-management-ports`: a boolean port is unreadable, not a
+  number; `ToPort: false` read as 0 and let a public SSH rule pass.
+- `s3-deny-insecure-transport`, `s3-default-encryption-cmk`,
+  `iam-github-oidc-trust-pinned`: a policy string with a malformed `%` escape
+  fails as unparseable instead of raising a `urlquery.decode` error, which
+  stopped evaluation under `--strict-builtin-errors`.
+- 262 tests, up from 195.
+- `draft_rule.py`: a test that compared the result with `=`, through an
+  aliased `import data.wiz as w`, or as `data.wiz.result`, next to message
+  text, was filed as a wording test instead of being refused, so its result
+  check did not gate `draft`. Every spelling of the result now counts
+  (including `import data.wiz.result as <name>`), and any use of it next to
+  message text is refused. `wiz.result = "fail"` alone now counts toward
+  `missed`; a comparison with a variable, even one named `fail`, does not.
+  A test whose own variable is named `wiz` and that names `wiz.result` next to
+  message text is refused too: the check errs toward refusing.
+- The drafting prompt's style example (`kms-cmk-rotation`, and
+  `ebs-volume-encrypted` when drafting that rule) carries the null-key fix,
+  so the pinned prompt digest changed. Eval scores from before are not
+  comparable.
 
 ## [0.2.0] - 2026-10-17
 
@@ -115,6 +161,7 @@ uses [Semantic Versioning](https://semver.org/).
 - CI for Rego (OPA v1 and v0-compatible checks, tests with coverage) and
   Terraform 1.9.8 and 1.16.4, plus Gitleaks, Checkov, Trivy and zizmor.
 
-[Unreleased]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/DustyStudy/wiz-cloud-config-rules/releases/tag/v0.1.0

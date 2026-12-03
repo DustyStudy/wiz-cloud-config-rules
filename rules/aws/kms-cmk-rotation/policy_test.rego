@@ -79,3 +79,17 @@ test_invalid_period_fails if {
 test_null_period_uses_default if {
 	wiz.result == "pass" with input as key({"KeyRotationEnabled": true, "RotationPeriodInDays": null})
 }
+
+# A null PascalCase key must not hide the lowerCamel value.
+test_null_pascal_period_falls_back_to_camel_fails if {
+	wiz.result == "fail" with input as key({"KeyRotationEnabled": true, "RotationPeriodInDays": null, "rotationPeriodInDays": 730})
+}
+
+test_null_pascal_metadata_falls_back_to_camel_fails if {
+	m := {"keyManager": "CUSTOMER", "keyState": "Enabled", "keySpec": "SYMMETRIC_DEFAULT", "origin": "AWS_KMS"}
+	wiz.result == "fail" with input as {"KeyMetadata": null, "keyMetadata": m, "keyRotationEnabled": false}
+}
+
+test_boolean_period_fails if {
+	wiz.result == "fail" with input as key({"KeyRotationEnabled": true, "RotationPeriodInDays": true})
+}

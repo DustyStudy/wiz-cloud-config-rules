@@ -1,13 +1,25 @@
 version: 2
 updates:
   # No terraform ecosystem: Dependabot's proxy cannot reach tf.app.wiz.io, and the
-  # module pins the provider with ">= 1.28" and commits no lock file, so there is nothing to bump.
+  # module pins the provider with "~> 1.28" and commits no lock file, so there is nothing to bump.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
     groups:
       github-actions:
+        patterns: ["*"]
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+
+  # Hash-pinned packages for scripts/draft_rule.py, compiled from requirements.in.
+  - package-ecosystem: "pip"
+    directory: "/scripts"
+    schedule:
+      interval: "weekly"
+    groups:
+      python:
         patterns: ["*"]
     cooldown:
       default-days: 7

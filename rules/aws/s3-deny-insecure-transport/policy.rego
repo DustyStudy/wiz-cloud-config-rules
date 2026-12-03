@@ -3,9 +3,10 @@ package wiz
 import future.keywords.if
 import future.keywords.in
 
-# field returns obj[pascal] if present (even false/null), else obj[camel]; undefined if neither.
+# field returns obj[pascal] if present and not null (false counts), else obj[camel]; undefined if neither.
 field(obj, pascal, camel) := v if {
 	v := obj[pascal]
+	v != null
 } else := v if {
 	v := obj[camel]
 }
@@ -28,10 +29,13 @@ policy_raw := p if {
 	p != ""
 }
 
-# IAM-style APIs return URL-encoded documents; plain JSON starts with "{".
-decoded_text(s) := s if startswith(s, "{")
+# IAM-style APIs return URL-encoded documents. Valid JSON is never decoded: "%XX" in it is literal to AWS.
+decoded_text(s) := s if json.is_valid(s)
 
-else := urlquery.decode(s)
+# Malformed escapes are left as they are (and fail as unparseable) instead of raising a built-in error.
+else := urlquery.decode(s) if regex.match("^([^%]|%[0-9A-Fa-f]{2})*$", s)
+
+else := s
 
 policy_doc := d if {
 	is_object(policy_raw)

@@ -110,8 +110,9 @@ BLOCKED = {
 }
 OPA_LOCK = threading.Lock()  # one draft in OPA at a time, so drafts cannot add up their memory
 DATA = {"type": "var", "value": "data"}
-WIZ_RESULT = {"type": "ref", "value": [{"type": "var", "value": "wiz"}, {"type": "string", "value": "result"}]}
-EQUAL = {"type": "ref", "value": [{"type": "var", "value": "equal"}]}
+WIZ = {"type": "string", "value": "wiz"}
+RESULT = {"type": "string", "value": "result"}
+COMPARE = [{"type": "ref", "value": [{"type": "var", "value": op}]} for op in ("equal", "eq")]  # ==, =
 
 
 class SetupError(Exception):
@@ -222,6 +223,13 @@ def plan_tests(test_file: Path) -> dict[str, str]:
         ast = parse(Path(tmp), "policy_test.rego")
     if ast["package"]["path"] != [DATA, {"type": "string", "value": "wiz_test"}]:
         raise SetupError(f"{test_file} is not package wiz_test")
+    imports = ast.get("imports", [])
+    names = {"wiz"} | {i["alias"] for i in imports if i["path"]["value"] == [DATA, WIZ] and i.get("alias")}
+    # data.wiz.result as `wiz.result`, `<alias>.result` or written out in full
+    results = [{"type": "ref", "value": [{"type": "var", "value": n}, RESULT]} for n in names]
+    results.append({"type": "ref", "value": [DATA, WIZ, RESULT]})
+    # `import data.wiz.result [as verdict]` names the result itself
+    results += [{"type": "var", "value": i.get("alias") or "result"} for i in imports if i["path"]["value"] == [DATA, WIZ, RESULT]]
     plan = {}
     for rule in ast.get("rules", []):
         name = str(rule["head"].get("name") or rule["head"]["ref"][0]["value"])
@@ -231,11 +239,19 @@ def plan_tests(test_file: Path) -> dict[str, str]:
         expected = set()
         for expr in rule.get("body", []):
             terms = expr["terms"]
-            if isinstance(terms, list) and terms[0] == EQUAL and WIZ_RESULT in terms[1:]:
-                expected |= {json.dumps(t["value"]) for t in terms[1:] if t != WIZ_RESULT}
+            if isinstance(terms, list) and terms[0] in COMPARE and any(r in terms[1:] for r in results):
+                # only a string literal says which result is expected; a variable named fail does not
+                expected |= {json.dumps(t["value"]) if t.get("type") == "string" else "non-literal" for t in terms[1:] if t not in results}
                 expected |= {"negated"} if expr.get("negated") else set()
+        # Any use of the result counts, compared or not, so an unrecognised form fails closed.
+        uses_result = any(
+            n == r or (n.get("type") == "ref" == r["type"] and n["value"][: len(r["value"])] == r["value"])
+            for n in walk(rule)
+            if isinstance(n, dict)
+            for r in results
+        )
         if strings & {"currentConfiguration", "expectedConfiguration"}:
-            if expected:  # a draft cannot guess the wording, so this would hide the behavior
+            if uses_result:  # a draft cannot guess the wording, so this would hide the behavior
                 raise SetupError(f"{test_file}: {name} checks wiz.result and message text; split it")
             plan[name] = "wording"
         else:

@@ -23,7 +23,7 @@ the included Terraform module.
   scope is skipped. Policy documents are parsed whether Wiz hands them over as an
   object, a JSON string or a URL-encoded string. No rule hard-codes the
   `arn:aws:` partition, so the same rules work in GovCloud.
-- **Result:** 236 `opa test` cases across 13 rules, each policy at 92% line
+- **Result:** 262 `opa test` cases across 13 rules, each policy at 92% line
   coverage or higher (96% counting the test files, as `opa test` reports it),
   checked in OPA v1 and v0-compatible modes. Five
   `terraform test` runs prove the module's wiring on Terraform 1.9.8 and
@@ -83,7 +83,7 @@ terraform {
   required_providers {
     wiz = {
       source  = "tf.app.wiz.io/wizsec/wiz"
-      version = ">= 1.28"
+      version = "~> 1.28"
     }
   }
 }
@@ -94,15 +94,15 @@ provider "wiz" {
 }
 
 module "wiz_rules" {
-  source = "git::https://github.com/DustyStudy/wiz-cloud-config-rules.git//terraform?ref=v0.2.0"
+  source = "git::https://github.com/DustyStudy/wiz-cloud-config-rules.git//terraform?ref=v0.3.0"
 
   # Pilot on a few accounts first. Widening later may need a replace; see the README.
   # scope_account_ids = ["<wiz-cloud-account-id>"]
 }
 ```
 
-The module uses the official provider, `tf.app.wiz.io/wizsec/wiz` 1.28 or
-later, and needs a Wiz service account with `create:cloud_configuration`,
+The module uses the official provider, `tf.app.wiz.io/wizsec/wiz` 1.x from
+1.28 (`~> 1.28`), and needs a Wiz service account with `create:cloud_configuration`,
 `read:cloud_configuration`, `update:cloud_configuration` and
 `delete:cloud_configuration`.
 
@@ -132,6 +132,19 @@ Each rule gets three tags: `source = wiz-cloud-config-rules`, `rule_id`, and
 4. Review the findings before turning on `function_as_control`.
 
 ## Validation status
+
+**Latest results (v0.3.0 release candidate, 2026-12-02)**
+
+| Check | Result |
+|---|---|
+| `./scripts/check-rules.sh` (fmt, `opa check` v1 and v0, tests, coverage, strict built-in errors) | pass, 262 tests |
+| Lowest policy line coverage | 92.9% (96.4% counting the test file, as `opa test` reports it) |
+| `draft_rule.py` unit tests (Claude stubbed) | 32 pass |
+| `terraform fmt`, `validate`, `terraform test` on 1.9.8 and 1.16.4 (mocked provider) | 5 of 5 pass on each |
+| Against a real Wiz tenant | not run |
+
+Evidence and the review findings fixed in this release are in
+[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 
 **Verified offline**
 
@@ -169,6 +182,12 @@ Each rule gets three tags: `source = wiz-cloud-config-rules`, `rule_id`, and
   the retention your AU-11 decision sets.
 - `cloudtrail-integrity` checks configuration. It does not show that the
   trail is logging; use `aws cloudtrail get-trail-status` for that.
+- `iam-github-oidc-trust-pinned` checks the public GitHub issuer
+  `token.actions.githubusercontent.com` only. A statement whose federated
+  principals are all GitHub Enterprise issuers
+  (`token.actions.githubusercontent.com/<enterprise>`) is not checked, so a
+  role whose only GitHub trust is such an issuer is skipped. A statement that
+  also lists the public issuer is checked.
 - Rules use common OPA built-ins (`json.unmarshal`, `urlquery.decode`,
   `object.get`, `array.concat`, `glob.match` and string functions). The Wiz runtime's
   built-in support is confirmed in step 2.

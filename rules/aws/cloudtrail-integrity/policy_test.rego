@@ -33,3 +33,11 @@ test_one_gap_message if {
 test_all_absent_fails_listing_all if {
 	wiz.currentConfiguration == "Trail is missing: log file validation, KMS encryption, multi-region coverage." with input as {"Name": "t"}
 }
+
+test_non_string_key_fails if {
+	wiz.result == "fail" with input as object.union(trail, {"KmsKeyId": false})
+}
+
+test_blank_key_fails if {
+	wiz.result == "fail" with input as object.union(trail, {"KmsKeyId": " "})
+}

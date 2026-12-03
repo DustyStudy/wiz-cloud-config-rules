@@ -280,3 +280,25 @@ test_document_null_skips if {
 test_document_empty_string_skips if {
 	wiz.result == "skip" with input as {"AssumeRolePolicyDocument": ""}
 }
+
+# Plain JSON with leading whitespace is parsed as JSON, not URL-decoded.
+test_json_leading_space_with_percent_passes if {
+	s := object.union(pinned("StringEquals", "repo:org/app:ref:refs/heads/main"), {"Sid": "100%"})
+	doc := {"Version": "2012-10-17", "Statement": [s]}
+	wiz.result == "pass" with input as {"AssumeRolePolicyDocument": concat("", ["\n ", json.marshal(doc)])}
+}
+
+# A null or empty PascalCase document must not hide the lowerCamel one.
+unpinned_doc := {"Statement": [stmt({"StringEquals": aud})]}
+
+test_null_pascal_document_falls_back_to_camel_fails if {
+	wiz.result == "fail" with input as {"AssumeRolePolicyDocument": null, "assumeRolePolicyDocument": unpinned_doc}
+}
+
+test_empty_pascal_document_falls_back_to_camel_fails if {
+	wiz.result == "fail" with input as {"AssumeRolePolicyDocument": "", "assumeRolePolicyDocument": unpinned_doc}
+}
+
+test_malformed_escape_document_fails if {
+	wiz.result == "fail" with input as {"AssumeRolePolicyDocument": "{%"}
+}

@@ -3,9 +3,10 @@ package wiz
 import future.keywords.if
 import future.keywords.in
 
-# field returns obj[pascal] if present (even false/null), else obj[camel]; undefined if neither.
+# field returns obj[pascal] if present and not null (false counts), else obj[camel]; undefined if neither.
 field(obj, pascal, camel) := v if {
 	v := obj[pascal]
+	v != null
 } else := v if {
 	v := obj[camel]
 }

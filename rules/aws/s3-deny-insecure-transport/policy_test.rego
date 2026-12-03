@@ -170,3 +170,18 @@ test_case_insensitive_action_and_key_pass if {
 test_directory_bucket_skips if {
 	wiz.result == "skip" with input as {"Name": "b--use1-az4--x-s3"}
 }
+
+# Plain JSON with leading whitespace must not be URL-decoded: AWS compares "f%61lse" literally.
+test_json_leading_newline_not_url_decoded_fails if {
+	s := with_cond({"Bool": {"aws:SecureTransport": "f%61lse"}})
+	wiz.result == "fail" with input as {"Name": "b", "Policy": concat("", ["\n", json.marshal(pol([s]))])}
+}
+
+test_json_leading_space_with_percent_passes if {
+	s := object.union(good, {"Sid": "100%"})
+	wiz.result == "pass" with input as {"Name": "b", "Policy": concat("", [" ", json.marshal(pol([s]))])}
+}
+
+test_malformed_escape_policy_fails if {
+	wiz.result == "fail" with input as {"Name": "b", "Policy": "%zz"}
+}

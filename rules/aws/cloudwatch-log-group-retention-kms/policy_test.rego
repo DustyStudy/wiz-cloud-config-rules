@@ -33,3 +33,12 @@ test_no_key_fails if {
 test_both_gaps_listed if {
 	wiz.currentConfiguration == "Log group is missing: retention of at least 365 days (is 1), KMS encryption." with input as {"logGroupName": "/app", "retentionInDays": 1}
 }
+
+# A null PascalCase key must not hide the lowerCamel value.
+test_null_pascal_retention_falls_back_to_camel_fails if {
+	wiz.result == "fail" with input as object.union(lg, {"RetentionInDays": null, "retentionInDays": 30})
+}
+
+test_non_string_key_fails if {
+	wiz.result == "fail" with input as object.union(lg, {"kmsKeyId": false})
+}

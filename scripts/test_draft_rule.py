@@ -42,7 +42,7 @@ PINNED_RULES = (
     "s3-versioning-enabled",
     "sg-no-public-management-ports",
 )
-PINNED_PROMPTS = "29c4e50044fbfbc10b714f11dfe39151c5e30c904eccf2ce6ae1d0f36b5ee4e8"
+PINNED_PROMPTS = "275b375f313c2f35c746727866f8837eaa79a037cbeefa1089094b95663dbec8"
 
 
 def human(rule_id):
@@ -370,6 +370,25 @@ class SandboxTest(unittest.TestCase):
             self.assertIn(message, str(caught.exception))
         for rule_id in ALL:  # no test in the repository mixes the two
             dr.plan_tests(dr.RULES / rule_id / "policy_test.rego")
+
+    def test_plan_finds_every_spelling_of_result(self):
+        head = "package wiz_test\n\nimport future.keywords.if\n\nimport data.wiz\nimport data.wiz as w\n\n"
+        message = '\twiz.currentConfiguration == "x"\n}\n'
+        path = Path(self.tmp.name, "spelled_test.rego")
+        for check in ('wiz.result = "fail"', 'w.result == "fail"', 'data.wiz.result == "fail"'):
+            path.write_text(head + "test_both if {\n\t" + check + "\n" + message, encoding="utf-8")
+            with self.assertRaises(dr.SetupError, msg=check) as caught:
+                dr.plan_tests(path)
+            self.assertIn("test_both", str(caught.exception))
+        path.write_text(head + 'test_fail if {\n\twiz.result = "fail"\n}\n', encoding="utf-8")
+        self.assertEqual(dr.plan_tests(path), {"test_fail": "fail"})
+        for imp, name in (("import data.wiz.result as verdict", "verdict"), ("import data.wiz.result", "result")):
+            path.write_text(head + imp + "\n\ntest_both if {\n\t" + name + " == \"fail\"\n" + message, encoding="utf-8")
+            with self.assertRaises(dr.SetupError, msg=imp):
+                dr.plan_tests(path)
+        # a variable named fail is not the literal "fail"
+        path.write_text(head + 'test_var if {\n\tfail := "pass"\n\tdata.wiz.result = fail\n}\n', encoding="utf-8")
+        self.assertEqual(dr.plan_tests(path), {"test_var": "other"})
 
 
 @unittest.skipUnless(dr.OPA, "opa is not installed: the sandbox tests need the real binary")

@@ -168,3 +168,30 @@ test_split_range_message if {
 test_broad_range_other_port_passes if {
 	wiz.result == "pass" with input as sg([perm("tcp", 443, 443, ["0.0.0.0/1"], ["::/1"])])
 }
+
+# A null PascalCase key must not hide the lowerCamel value.
+test_null_pascal_ranges_fall_back_to_camel_fails if {
+	p := {"IpProtocol": "tcp", "FromPort": 22, "ToPort": 22, "IpRanges": null, "ipRanges": [{"cidrIp": "0.0.0.0/0"}]}
+	wiz.result == "fail" with input as sg([p])
+}
+
+test_null_pascal_ipv6_ranges_fall_back_to_camel_fails if {
+	p := {"IpProtocol": "-1", "Ipv6Ranges": null, "ipv6Ranges": [{"cidrIpv6": "::/0"}]}
+	wiz.result == "fail" with input as sg([p])
+}
+
+test_protocol_with_spaces_fails if {
+	p := {"IpProtocol": " tcp ", "FromPort": 22, "ToPort": 22, "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}
+	wiz.result == "fail" with input as sg([p])
+}
+
+# An unreadable upper bound is the full range: to_number(false) is 0, not unreadable.
+test_boolean_to_port_fails if {
+	p := {"IpProtocol": "tcp", "FromPort": 22, "ToPort": null, "toPort": false, "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}
+	wiz.result == "fail" with input as sg([p])
+}
+
+test_boolean_pascal_to_port_fails if {
+	p := {"IpProtocol": "tcp", "FromPort": 22, "ToPort": false, "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}
+	wiz.result == "fail" with input as sg([p])
+}
