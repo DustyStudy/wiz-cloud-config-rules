@@ -6,6 +6,8 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-04
+
 ### Fixed
 
 - `iam-github-oidc-trust-pinned`: statements whose federated principals are
