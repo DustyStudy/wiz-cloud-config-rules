@@ -71,6 +71,7 @@ all_actions(a) if {
 }
 
 # covers is true when a Resource entry matches target ("<bucket>" or "<bucket>/*") in any partition.
+# S3 bucket ARNs have empty region and account fields; any other value is not this bucket (fail closed).
 covers(resources, _) if {
 	some r in as_list(resources)
 	r == "*"
@@ -82,6 +83,8 @@ covers(resources, target) if {
 	count(parts) == 6
 	parts[0] == "arn"
 	parts[2] == "s3"
+	parts[3] == ""
+	parts[4] == ""
 	parts[5] in {target, "*"}
 }
 

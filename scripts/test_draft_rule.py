@@ -22,9 +22,8 @@ MODEL = "claude-sonnet-5-5"
 ALL = sorted(p.name for p in dr.RULES.iterdir() if p.is_dir())
 EBS = "ebs-volume-encrypted"
 ALWAYS_PASS = 'package wiz\n\nresult := "pass"\n'
-# sha256 of SYSTEM + the user prompt of these rules in order, taken from the change that lets a
-# draft import `future.keywords.contains` and `future.keywords.every` (before it: the code at
-# 01b5f46). Eval scores are only comparable while it holds: update it only for a deliberate change
+# sha256 of SYSTEM + the user prompt of these rules in order, taken from the F2/F10 change to the
+# OIDC and S3 transport rule.yaml descriptions (before it: 9b5b8ff). Eval scores are only comparable while it holds: update it only for a deliberate change
 # to the prompt or a rule.yaml. One digest, because Gitleaks reads a digest next to a rule name as
 # an API key.
 PINNED_RULES = (
@@ -42,7 +41,7 @@ PINNED_RULES = (
     "s3-versioning-enabled",
     "sg-no-public-management-ports",
 )
-PINNED_PROMPTS = "275b375f313c2f35c746727866f8837eaa79a037cbeefa1089094b95663dbec8"
+PINNED_PROMPTS = "b286102ddf6488d5a33aeb82d21137004a8ca9b17e614b0069dd6436f25826d0"
 
 
 def human(rule_id):

@@ -58,7 +58,7 @@ flowchart LR
 | [`sg-no-public-management-ports`](rules/aws/sg-no-public-management-ports) | Ingress from `0.0.0.0/0`, `::/0` or any range wider than /8 (IPv4) or /7 (IPv6) reaches port 22 or 3389 over TCP or UDP, or allows all traffic | CRITICAL | SC-7, AC-17 |
 | [`ec2-imdsv2-required`](rules/aws/ec2-imdsv2-required) | The metadata endpoint is on and `HttpTokens` is not `required` | HIGH | AC-3, CM-6 |
 | [`cloudtrail-integrity`](rules/aws/cloudtrail-integrity) | A trail lacks log file validation, a KMS key, or multi-region coverage | HIGH | AU-9, AU-9(3), AU-12 |
-| [`iam-github-oidc-trust-pinned`](rules/aws/iam-github-oidc-trust-pinned) | Any statement trusting `token.actions.githubusercontent.com` (by `Action` or `NotAction`) does not require `aud` = `sts.amazonaws.com` and a `sub` naming a concrete owner and repository, or the trust policy is present but not a parseable document | CRITICAL | AC-3, AC-6, IA-8 |
+| [`iam-github-oidc-trust-pinned`](rules/aws/iam-github-oidc-trust-pinned) | Any statement trusting `token.actions.githubusercontent.com` or a GitHub Enterprise Cloud issuer under it (by `Action` or `NotAction`) does not require, for each such issuer, `aud` = `sts.amazonaws.com` and a `sub` naming a concrete owner and repository, or the trust policy is present but not a parseable document | CRITICAL | AC-3, AC-6, IA-8 |
 | [`s3-block-public-access`](rules/aws/s3-block-public-access) | Any of the four bucket-level Block Public Access settings is not `true`. Directory buckets are skipped | HIGH | AC-3, AC-4, SC-7 |
 | [`rds-encrypted-not-public`](rules/aws/rds-encrypted-not-public) | A DB instance has unencrypted storage, no KMS key, or `PubliclyAccessible` not `false` | HIGH | SC-28, SC-28(1), SC-7 |
 | [`ebs-volume-encrypted`](rules/aws/ebs-volume-encrypted) | An EBS volume is not encrypted | HIGH | SC-28, SC-28(1) |
@@ -182,12 +182,11 @@ Evidence and the review findings fixed in this release are in
   the retention your AU-11 decision sets.
 - `cloudtrail-integrity` checks configuration. It does not show that the
   trail is logging; use `aws cloudtrail get-trail-status` for that.
-- `iam-github-oidc-trust-pinned` checks the public GitHub issuer
-  `token.actions.githubusercontent.com` only. A statement whose federated
-  principals are all GitHub Enterprise issuers
-  (`token.actions.githubusercontent.com/<enterprise>`) is not checked, so a
-  role whose only GitHub trust is such an issuer is skipped. A statement that
-  also lists the public issuer is checked.
+- `iam-github-oidc-trust-pinned` recognises GitHub OIDC providers by the
+  issuer in the provider ARN: `token.actions.githubusercontent.com` or a
+  GitHub Enterprise Cloud issuer under it (`.../<enterprise>`). A GitHub
+  Enterprise Server issuer on its own host is not recognised, so such a role
+  is skipped.
 - Rules use common OPA built-ins (`json.unmarshal`, `urlquery.decode`,
   `object.get`, `array.concat`, `glob.match` and string functions). The Wiz runtime's
   built-in support is confirmed in step 2.

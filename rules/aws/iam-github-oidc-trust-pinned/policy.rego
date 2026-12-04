@@ -50,10 +50,6 @@ statements := [s | some s in as_list(object.get(policy_doc, "Statement", []))]
 
 gh := "token.actions.githubusercontent.com"
 
-aud_key := sprintf("%s:aud", [gh])
-
-sub_key := sprintf("%s:sub", [gh])
-
 assume_action(a) if {
 	some v in as_list(a)
 
@@ -61,11 +57,20 @@ assume_action(a) if {
 	glob.match(lower(v), [], "sts:assumerolewithwebidentity")
 }
 
-# Matches the GitHub OIDC provider ARN in any partition.
-github_principal(p) if {
+# The public issuer, or a GitHub Enterprise Cloud issuer "<gh>/<enterprise>".
+github_issuer(iss) if iss == gh
+
+github_issuer(iss) if startswith(iss, sprintf("%s/", [gh]))
+
+# github_issuers lists the GitHub issuers of the OIDC provider ARNs in p, in any partition.
+github_issuers(p) := {iss |
 	is_object(p)
 	some f in as_list(object.get(p, "Federated", []))
-	endswith(f, sprintf(":oidc-provider/%s", [gh]))
+	is_string(f)
+	parts := split(f, ":oidc-provider/")
+	count(parts) > 1
+	iss := parts[count(parts) - 1]
+	github_issuer(iss)
 }
 
 allows_assume(s) if assume_action(object.get(s, "Action", []))
@@ -80,7 +85,7 @@ relevant contains s if {
 	some s in statements
 	object.get(s, "Effect", "") == "Allow"
 	allows_assume(s)
-	github_principal(object.get(s, "Principal", {}))
+	count(github_issuers(object.get(s, "Principal", {}))) > 0
 }
 
 # base_op strips the ForAnyValue: prefix. ForAllValues: is kept, so it never counts as pinning:
@@ -104,9 +109,9 @@ pin_ops := {"StringEquals", "StringLike", "ForAnyValue:StringEquals", "ForAnyVal
 
 # Different operators are AND'd, so one operator whose values all pin the claim is enough.
 # sts.amazonaws.com has no wildcard, so StringLike matches it exactly too.
-aud_ok(cond) if {
+aud_ok(cond, iss) if {
 	some op in pin_ops
-	vals := values_for(cond, aud_key, op)
+	vals := values_for(cond, lower(sprintf("%s:aud", [iss])), op)
 	count(vals) > 0
 	every v in vals {
 		v == "sts.amazonaws.com"
@@ -138,19 +143,22 @@ safe_sub(op, v) if {
 }
 
 # Values of one key are OR'd, so every sub value under the operator must be safe.
-sub_ok(cond) if {
+sub_ok(cond, iss) if {
 	some op in pin_ops
-	subs := values_for(cond, sub_key, op)
+	subs := values_for(cond, lower(sprintf("%s:sub", [iss])), op)
 	count(subs) > 0
 	every v in subs {
 		safe_sub(base_op(op), v)
 	}
 }
 
+# Condition keys are named after the token's issuer, so every GitHub issuer the statement trusts must be pinned.
 pinned(s) if {
 	cond := object.get(s, "Condition", {})
-	aud_ok(cond)
-	sub_ok(cond)
+	every iss in github_issuers(object.get(s, "Principal", {})) {
+		aud_ok(cond, iss)
+		sub_ok(cond, iss)
+	}
 }
 
 loose contains s if {
@@ -175,4 +183,4 @@ currentConfiguration := "Trust policy could not be parsed." if {
 	result == "fail"
 }
 
-expectedConfiguration := "Every statement trusting token.actions.githubusercontent.com requires aud sts.amazonaws.com and a sub naming a concrete owner/repository (wildcards only after the repository)."
+expectedConfiguration := "Every statement trusting token.actions.githubusercontent.com (or a GitHub Enterprise issuer under it) requires that issuer's aud to be sts.amazonaws.com and its sub to name a concrete owner/repository (wildcards only after the repository)."

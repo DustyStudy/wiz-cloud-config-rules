@@ -6,6 +6,19 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `iam-github-oidc-trust-pinned`: statements whose federated principals are
+  GitHub Enterprise Cloud issuers (`token.actions.githubusercontent.com/<enterprise>`)
+  were skipped. They are now checked like the public issuer, against the
+  issuer's own `:aud` and `:sub` condition keys; a statement trusting several
+  GitHub issuers must pin each (F10).
+- `s3-deny-insecure-transport`: a resource ARN with a region or account field,
+  such as `arn:aws:s3:us-east-1:111122223333:b`, counted as the bucket. Only
+  `arn:<partition>:s3:::<bucket>` and `.../<bucket>/*` (or `*`) match now (F2).
+- The pinned drafting-prompt digest changed with both `rule.yaml`
+  descriptions.
+
 ## [0.3.0] - 2026-12-02
 
 ### Added

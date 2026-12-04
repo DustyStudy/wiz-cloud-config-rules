@@ -302,3 +302,58 @@ test_empty_pascal_document_falls_back_to_camel_fails if {
 test_malformed_escape_document_fails if {
 	wiz.result == "fail" with input as {"AssumeRolePolicyDocument": "{%"}
 }
+
+# F10: GitHub Enterprise Cloud issuers are checked like the public one, with keys named after the issuer.
+ghe := "token.actions.githubusercontent.com/acme"
+
+ghe_provider := sprintf("arn:aws-us-gov:iam::111122223333:oidc-provider/%s", [ghe])
+
+ghe_stmt(cond) := object.union(stmt(cond), {"Principal": {"Federated": ghe_provider}})
+
+ghe_pinned(op, sub) := ghe_stmt(object.union({"StringEquals": {sprintf("%s:aud", [ghe]): "sts.amazonaws.com"}}, {op: {sprintf("%s:sub", [ghe]): sub}}))
+
+test_ghe_pinned_passes if {
+	wiz.result == "pass" with input as role([ghe_pinned("StringEquals", "repo:org/app:ref:refs/heads/main")])
+}
+
+test_ghe_wildcard_sub_fails if {
+	wiz.result == "fail" with input as role([ghe_pinned("StringLike", "repo:org/*")])
+}
+
+test_ghe_sub_missing_fails if {
+	wiz.result == "fail" with input as role([ghe_stmt({"StringEquals": {sprintf("%s:aud", [ghe]): "sts.amazonaws.com"}})])
+}
+
+test_ghe_with_public_keys_only_fails if {
+	wiz.result == "fail" with input as role([ghe_stmt(pinned("StringEquals", "repo:org/app:ref:refs/heads/main").Condition)])
+}
+
+test_ghe_key_case_insensitive_passes if {
+	s := ghe_stmt({"StringEquals": {"Token.Actions.GitHubUserContent.com/ACME:aud": "sts.amazonaws.com", "token.actions.githubusercontent.com/acme:SUB": "repo:org/app:environment:prod"}})
+	wiz.result == "pass" with input as role([s])
+}
+
+mixed(cond) := object.union(stmt(cond), {"Principal": {"Federated": [provider, ghe_provider]}})
+
+test_mixed_both_pinned_passes if {
+	c := object.union(pinned("StringEquals", "repo:org/app:ref:refs/heads/main").Condition, ghe_pinned("StringEquals", "repo:org/app:ref:refs/heads/main").Condition)
+	wiz.result == "pass" with input as role([mixed(c)])
+}
+
+test_mixed_only_public_pinned_fails if {
+	wiz.result == "fail" with input as role([mixed(pinned("StringEquals", "repo:org/app:ref:refs/heads/main").Condition)])
+}
+
+test_mixed_ghe_loose_fails if {
+	c := object.union(pinned("StringEquals", "repo:org/app:ref:refs/heads/main").Condition, ghe_pinned("StringLike", "repo:*/app:*").Condition)
+	wiz.result == "fail" with input as role([mixed(c)])
+}
+
+test_ghe_and_public_in_separate_statements if {
+	wiz.result == "fail" with input as role([pinned("StringEquals", "repo:org/app:ref:refs/heads/main"), ghe_pinned("StringLike", "repo:org/*")])
+}
+
+test_lookalike_issuer_skips if {
+	s := object.union(stmt({}), {"Principal": {"Federated": "arn:aws:iam::1:oidc-provider/token.actions.githubusercontent.com.evil.example"}})
+	wiz.result == "skip" with input as role([s])
+}
