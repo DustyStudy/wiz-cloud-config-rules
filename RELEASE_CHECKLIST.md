@@ -1,3 +1,22 @@
+# Release checklist: v0.3.1 (patch)
+
+Patch release for findings F10 and F2, from `main` at `56659b3` (squash of
+PR [#21](https://github.com/DustyStudy/wiz-cloud-config-rules/pull/21)).
+Scope: the `[0.3.1]` section of `CHANGELOG.md`. Both fixes make a rule fail
+where it used to skip or pass, so a resource that passed v0.3.0 can fail now.
+Released with the owner's go on 2026-12-04.
+
+| # | Criterion | Status | Evidence |
+|---|---|---|---|
+| 1 | Rego gate (`scripts/check-rules.sh`: fmt, check in both modes, tests, 90% coverage floor) | PASS | WSL with OPA 1.21.2; CI job "Rego fmt, check and tests" green on PR 21 |
+| 2 | New tests fail on the old policies | PASS | 8 of 10 new OIDC tests and the 3 region/account S3 tests fail against v0.3.0's policies |
+| 3 | Terraform 1.9.8 and 1.16.4, scans, CodeQL | PASS | CI green on PR 21 (11 checks) |
+| 4 | Live check in a Wiz tenant (L1, L2) | BLOCKED | No tenant access, as for v0.3.0 |
+
+F2 and F10 below are FIXED in v0.3.1. New known limit: a GitHub Enterprise
+Server issuer on its own host is not recognised, so such a role is skipped
+(README).
+
 # Release checklist: v0.3.0
 
 Release branch: `release/v0.3.0`, draft PR
