@@ -185,3 +185,24 @@ test_json_leading_space_with_percent_passes if {
 test_malformed_escape_policy_fails if {
 	wiz.result == "fail" with input as {"Name": "b", "Policy": "%zz"}
 }
+
+# F2: S3 bucket ARNs have no region or account; such a resource is not the bucket.
+test_region_and_account_in_arn_fails if {
+	s := object.union(good, {"Resource": ["arn:aws:s3:us-east-1:111122223333:b", "arn:aws:s3:us-east-1:111122223333:b/*"]})
+	wiz.result == "fail" with input as {"Name": "b", "Policy": pol([s])}
+}
+
+test_account_only_in_arn_fails if {
+	s := object.union(good, {"Resource": ["arn:aws:s3::111122223333:b", "arn:aws:s3::111122223333:b/*"]})
+	wiz.result == "fail" with input as {"Name": "b", "Policy": pol([s])}
+}
+
+test_region_in_wildcard_arn_fails if {
+	s := object.union(good, {"Resource": "arn:aws:s3:us-east-1::*"})
+	wiz.result == "fail" with input as {"Name": "b", "Policy": pol([s])}
+}
+
+test_bare_bucket_arn_passes if {
+	s := object.union(good, {"Resource": ["arn:aws:s3:::b", "arn:aws:s3:::b/*"]})
+	wiz.result == "pass" with input as {"Name": "b", "Policy": pol([s])}
+}

@@ -8,7 +8,8 @@ description: >-
   is below a threshold of 1.2 or more is accepted instead; plain NumericLessThan is not, because
   plain HTTP requests carry no TLS version. A statement with any further condition operator or key
   does not count, since extra conditions narrow the denial. The denial must cover both the bucket
-  ARN and the ARN of all its objects (the bucket name followed by /*), in any partition. A resource
+  ARN and the ARN of all its objects (the bucket name followed by /*), in any partition; an S3 ARN
+  whose region or account field is not empty does not match the bucket. A resource
   of *, alone or as the resource part of an S3 ARN, covers both, and the two may sit in separate
   statements. Action names and condition keys match in any case. A bucket with no policy, or with a
   policy that cannot be parsed, fails. Directory buckets (names ending in --x-s3) are skipped,
