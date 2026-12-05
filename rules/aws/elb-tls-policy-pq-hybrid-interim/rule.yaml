@@ -1,0 +1,35 @@
+id: elb-tls-policy-pq-hybrid-interim
+name: ELB TLS listener policy is post-quantum, not interim CNSA 1.0
+description: >-
+  PQC readiness, INTERIM tier. An ALB HTTPS or NLB TLS listener fails when its security policy is
+  classical TLS 1.3 only (ELBSecurityPolicy-TLS13-1-3-2021-06, -TLS13-1-3-FIPS-2023-04,
+  -TLS13-1-3-RFC9151-FIPS-2023-07) or strict RFC 9151 TLS 1.2
+  (ELBSecurityPolicy-TLS13-1-2-RFC9151-FIPS-2023-07). Weaker policies pass here. HTTPS, TLS and SSL (Classic ELB: always fails the base rule)
+  listeners are graded, and so is a listener with a security policy but no protocol. Plain listeners
+  (HTTP, TCP, UDP), and listeners showing neither protocol nor policy, are skipped. Policy names
+  match exactly. Tiers follow NSA CSA PP-26-4956 (Immediate Actions to Push Toward Post-Quantum, Dec
+  2026): PASS is post-quantum or hybrid PQ; INTERIM is CNSA 1.0 classical; FAIL is anything weaker.
+  Rule elb-tls-policy-pq-hybrid reports the other tier.
+severity: MEDIUM
+target_native_types: [listener]
+nist_800_53: [SC-8, SC-8(1), SC-13]
+advisory: "NSA CSA PP-26-4956 (Immediate Actions to Push Toward Post-Quantum, Dec 2026), section 2"
+remediation: |
+  Move the listener to a TLS 1.2+ post-quantum policy. ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09
+  keeps TLS 1.2 fallback for clients without ML-KEM; use the -FIPS-PQ- variant where FIPS is
+  required, or the CNSA2-INTEROP1 policy on an ALB for CNSA 2.0 (ML-KEM-1024).
+
+  ```hcl
+  resource "aws_lb_listener" "https" {
+    load_balancer_arn = aws_lb.this.arn
+    port              = 443
+    protocol          = "HTTPS"
+    ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09"
+    certificate_arn   = aws_acm_certificate.this.arn
+
+    default_action {
+      type             = "forward"
+      target_group_arn = aws_lb_target_group.this.arn
+    }
+  }
+  ```

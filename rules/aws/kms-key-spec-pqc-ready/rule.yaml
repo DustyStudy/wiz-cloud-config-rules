@@ -1,0 +1,32 @@
+id: kms-key-spec-pqc-ready
+name: KMS key spec is at least CNSA 1.0
+description: >-
+  PQC readiness, FAIL tier. A KMS key fails when its key spec is below CNSA 1.0: RSA_2048,
+  ECC_NIST_P256, ECC_SECG_P256K1, ECC_NIST_EDWARDS25519, SM2 or any spec it does not recognize.
+  ML_DSA_44/65/87, ML_KEM_512/768/1024, SYMMETRIC_DEFAULT and HMAC_224/256/384/512 pass; ML_DSA_44/65 and ML_KEM_512/768 are
+  commercial PQ, not CNSA 2.0. CNSA 1.0 specs (RSA_3072, RSA_4096, ECC_NIST_P384, ECC_NIST_P521)
+  pass here. The key spec is read from KeySpec, or the older CustomerMasterKeySpec, nested under
+  KeyMetadata or flat on the resource, compared without regard to case. A key with no key spec is
+  skipped; a key spec that is not a string fails. Tiers follow NSA CSA PP-26-4956 (Immediate Actions
+  to Push Toward Post-Quantum, Dec 2026): PASS is post-quantum or hybrid PQ; INTERIM is CNSA 1.0
+  classical; FAIL is anything weaker. Rule kms-key-spec-pqc-ready-interim reports the other tier.
+severity: HIGH
+target_native_types: [key]
+nist_800_53: [SC-12, SC-13]
+advisory: "NSA CSA PP-26-4956 (Immediate Actions to Push Toward Post-Quantum, Dec 2026), section 1 and appendix"
+remediation: |
+  KMS cannot change a key's spec. Create a replacement key (ML_DSA_87 for CNSA 2.0 signing,
+  ML_DSA_44/65 for commercial PQ signing, ML_KEM_* for key agreement, or SYMMETRIC_DEFAULT) and move
+  callers to it. Do not schedule the old key for deletion until nothing depends on it: data
+  encrypted under an RSA or SM2 key needs that key to decrypt, and signatures or public keys
+  handed out to others still need it to verify. Deleting it early makes that data unrecoverable.
+  Disable the key first and watch for failed calls before you delete it.
+
+  ```hcl
+  resource "aws_kms_key" "signing" {
+    description              = "Post-quantum signing key"
+    customer_master_key_spec = "ML_DSA_87"
+    key_usage                = "SIGN_VERIFY"
+    deletion_window_in_days  = 30
+  }
+  ```

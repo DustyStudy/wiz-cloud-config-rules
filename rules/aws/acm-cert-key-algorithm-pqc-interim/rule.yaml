@@ -1,0 +1,20 @@
+id: acm-cert-key-algorithm-pqc-interim
+name: ACM certificate key is post-quantum, not interim CNSA 1.0
+description: >-
+  PQC readiness, INTERIM tier. An ACM certificate fails when its key is CNSA 1.0 classical: RSA 3072
+  or 4096, or EC secp384r1 or secp521r1. ACM has no post-quantum key algorithm yet, so every such
+  certificate fails; treat this as the migration inventory. Certificates below CNSA 1.0 pass here.
+  The key algorithm is read nested under Certificate or flat on the resource, in either AWS spelling
+  (RSA_2048 or RSA-2048), compared without regard to case. A certificate with no key algorithm is
+  skipped; one that is not a string fails. Tiers follow NSA CSA PP-26-4956 (Immediate Actions to
+  Push Toward Post-Quantum, Dec 2026): PASS is post-quantum or hybrid PQ; INTERIM is CNSA 1.0
+  classical; FAIL is anything weaker. Rule acm-cert-key-algorithm-pqc reports the other tier.
+severity: MEDIUM
+target_native_types: [certificate]
+nist_800_53: [SC-12, SC-13, SC-17]
+advisory: "NSA CSA PP-26-4956 (Immediate Actions to Push Toward Post-Quantum, Dec 2026), sections 3-4"
+remediation: |
+  ACM issues only RSA and EC certificates today. Reissue certificates below CNSA 1.0 with RSA 3072+
+  or EC secp384r1 (advisory sections 3-4), then re-point the load balancers, CloudFront
+  distributions and API Gateway domains that use the old one. Plan the move to a post-quantum
+  certificate when ACM offers one.

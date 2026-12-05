@@ -1,3 +1,9 @@
 # False positives: sha256 prompt digests in a commit that the scan still reads in history.
 206bf4826c3df230de29880e32f8208d2dc54167:scripts/test_draft_rule.py:generic-api-key:34
 206bf4826c3df230de29880e32f8208d2dc54167:scripts/test_draft_rule.py:generic-api-key:37
+# False positives: ACM key algorithm names (EC-secp384r1, RSA-4096) read as API keys in PQC test fixtures.
+4aa8ad616a5b9aeb2e40e2aa839245a34f2186fb:rules/aws/acm-cert-key-algorithm-pqc/policy_test.rego:generic-api-key:26
+4aa8ad616a5b9aeb2e40e2aa839245a34f2186fb:rules/aws/acm-cert-key-algorithm-pqc/policy_test.rego:generic-api-key:30
+4aa8ad616a5b9aeb2e40e2aa839245a34f2186fb:rules/aws/acm-cert-key-algorithm-pqc-interim/policy_test.rego:generic-api-key:26
+4aa8ad616a5b9aeb2e40e2aa839245a34f2186fb:rules/aws/acm-cert-key-algorithm-pqc-interim/policy_test.rego:generic-api-key:30
+4aa8ad616a5b9aeb2e40e2aa839245a34f2186fb:rules/aws/acm-cert-key-algorithm-pqc-interim/policy_test.rego:generic-api-key:50

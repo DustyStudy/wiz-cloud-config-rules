@@ -1,0 +1,108 @@
+# PQC grading lists shared by the Wiz rules in this repo and the Prowler checks in
+# prowler-aws-template. The Rego rules cannot import this file (each policy is pasted alone), so
+# scripts/check-rules.sh fails when a name here is missing from its rule's policy.rego.
+#
+# Tiers follow NSA CSA PP-26-4956, "Immediate Actions to Push Toward Post-Quantum" (Dec 2026):
+#   pass    post-quantum or hybrid PQ key exchange, with TLS 1.2 or later
+#   interim CNSA 1.0 classical: RSA 3072+, P-384/P-521, TLS 1.2 with CNSA 1.0 suites; also
+#           classical TLS 1.3 (not strictly CNSA 1.0: it still offers x25519/P-256 and AES-128)
+#   fail    anything else: a value not listed fails
+# cnsa2 marks the entries that also meet CNSA 2.0 (ML-KEM-1024, ML-DSA-87).
+# Names come from the AWS documentation as of 2026-12-05.
+
+kms-key-spec:  # rules: kms-key-spec-pqc-ready, kms-key-spec-pqc-ready-interim
+  pass:
+    - SYMMETRIC_DEFAULT
+    - HMAC_224
+    - HMAC_256
+    - HMAC_384
+    - HMAC_512
+    - ML_DSA_44
+    - ML_DSA_65
+    - ML_DSA_87
+    - ML_KEM_512
+    - ML_KEM_768
+    - ML_KEM_1024
+  cnsa2: [ML_DSA_87, ML_KEM_1024]
+  interim:
+    - RSA_3072
+    - RSA_4096
+    - ECC_NIST_P384
+    - ECC_NIST_P521
+  fail: [RSA_2048, ECC_NIST_P256, ECC_SECG_P256K1, ECC_NIST_EDWARDS25519, SM2]  # and any spec not listed above
+
+acm-key-algorithm:  # rules: acm-cert-key-algorithm-pqc, acm-cert-key-algorithm-pqc-interim
+  # Upper-cased as the rules compare them. AWS spells them EC_secp384r1 (RequestCertificate) or
+  # RSA-3072 / EC-secp384r1 (DescribeCertificate); the rules upper-case and turn - into _.
+  pass: []  # ACM has no post-quantum key algorithm yet
+  interim:
+    - RSA_3072
+    - RSA_4096
+    - EC_SECP384R1
+    - EC_SECP521R1
+  fail: [RSA_1024, RSA_2048, EC_PRIME256V1]  # and any algorithm not listed above
+
+elb-listener-policy:  # rules: elb-tls-policy-pq-hybrid, elb-tls-policy-pq-hybrid-interim
+  pass:
+    - ELBSecurityPolicy-TLS13-1-3-PQ-2025-09
+    - ELBSecurityPolicy-TLS13-1-2-PQ-2025-09
+    - ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09
+    - ELBSecurityPolicy-TLS13-1-2-Ext2-PQ-2025-09
+    - ELBSecurityPolicy-TLS13-1-2-Ext1-PQ-2025-09
+    - ELBSecurityPolicy-TLS13-1-3-FIPS-PQ-2025-09
+    - ELBSecurityPolicy-TLS13-1-2-FIPS-PQ-2025-09
+    - ELBSecurityPolicy-TLS13-1-2-Res-FIPS-PQ-2025-09
+    - ELBSecurityPolicy-TLS13-1-2-Ext2-FIPS-PQ-2025-09
+    - ELBSecurityPolicy-TLS13-1-2-Ext1-FIPS-PQ-2025-09
+    - ELBSecurityPolicy-TLS13-1-2-Ext0-FIPS-PQ-2025-09
+    - ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07
+    - ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP2-FIPS-PQ-2026-07
+  cnsa2:  # ALB only; pure ML-KEM-1024, TLS 1.3 only. INTEROP2 also allows TLS 1.2 (no ML-KEM): pass, not CNSA 2.0.
+    - ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07
+  interim:
+    - ELBSecurityPolicy-TLS13-1-3-2021-06
+    - ELBSecurityPolicy-TLS13-1-3-FIPS-2023-04
+    - ELBSecurityPolicy-TLS13-1-3-RFC9151-FIPS-2023-07
+    - ELBSecurityPolicy-TLS13-1-2-RFC9151-FIPS-2023-07
+  fail_notes:
+    - ELBSecurityPolicy-TLS13-1-0-PQ-2025-09       # PQ, but allows TLS 1.0 and 1.1
+    - ELBSecurityPolicy-TLS13-1-0-FIPS-PQ-2025-09  # PQ, but allows TLS 1.0 and 1.1
+    - ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP3-FIPS-PQ-2026-07  # backend only, not a listener choice
+
+apigw-domain-policy:  # rules: apigw-domain-tls-policy-pq, apigw-domain-tls-policy-pq-interim
+  pass:
+    - SecurityPolicy_TLS13_1_2_PQ_2025_09
+    - SecurityPolicy_TLS13_1_2_PFS_PQ_2025_09
+    - SecurityPolicy_TLS13_1_2_FIPS_PQ_2025_09
+    - SecurityPolicy_TLS13_1_2_FIPS_PFS_PQ_2025_09
+    - SecurityPolicy_TLS13_1_2_Ext2_PQ_2025_09       # SDK enum; not yet in the docs table
+    - SecurityPolicy_TLS13_1_2_Ext2_FIPS_PQ_2025_09  # SDK enum; not yet in the docs table
+  interim:
+    - SecurityPolicy_TLS13_1_3_2025_09
+    - SecurityPolicy_TLS13_1_3_FIPS_2025_09
+    - SecurityPolicy_TLS13_2025_EDGE
+
+transfer-ssh-policy:  # rule: transfer-ssh-policy-pq (no interim tier)
+  pass:
+    - TransferSecurityPolicy-2025-03
+    - TransferSecurityPolicy-FIPS-2025-03
+    - TransferSecurityPolicy-AS2Restricted-2025-07
+
+tls-key-exchange-group:  # no rule here; for live-traffic checks (CloudTrail tlsDetails.keyExchange, ALB/NLB tls_keyexchange)
+  # Flow-style lists on purpose: check-rules.sh compares only block-style policy names with the rules.
+  # When a log records the group, the group decides; TLS 1.3 with no recorded group is interim, unverified.
+  # Log casing is undocumented; compare lower-case.
+  pass: [X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM1024]  # any name containing MLKEM
+  cnsa2: [MLKEM1024]  # pure ML-KEM-1024 (ALB CNSA2 interop policies); names containing MLKEM1024
+  interim: [secp384r1, secp521r1, ffdhe3072, ffdhe4096, ffdhe6144, ffdhe8192]  # no AWS policy offers ffdhe
+  fail: [x25519, secp256r1, prime256v1]  # and anything weaker
+
+cloudfront-viewer-policy:  # rule: cloudfront-viewer-tls-policy-pq (no interim tier)
+  # Every policy offers X25519MLKEM768 and SecP256r1MLKEM768 on TLS 1.3, so the TLS minimum decides.
+  # The default *.cloudfront.net certificate always uses TLSv1 and fails.
+  pass:
+    - TLSv1.2_2018
+    - TLSv1.2_2019
+    - TLSv1.2_2021
+    - TLSv1.2_2025
+    - TLSv1.3_2025

@@ -6,6 +6,28 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Post-quantum (PQC) readiness rules, graded against NSA CSA PP-26-4956
+  (December 2026). Each base rule fails on the FAIL tier (HIGH); each
+  `-interim` rule fails on the CNSA 1.0 interim tier (MEDIUM):
+  - `kms-key-spec-pqc-ready`, `kms-key-spec-pqc-ready-interim`: KMS key specs
+    (SC-12, SC-13).
+  - `acm-cert-key-algorithm-pqc`, `acm-cert-key-algorithm-pqc-interim`: ACM
+    certificate keys (SC-12, SC-13, SC-17).
+  - `elb-tls-policy-pq-hybrid`, `elb-tls-policy-pq-hybrid-interim`: ALB HTTPS
+    and NLB TLS listener policies (SC-8, SC-8(1), SC-13).
+  - `apigw-domain-tls-policy-pq`, `apigw-domain-tls-policy-pq-interim`: API
+    Gateway custom domain policies, REST and HTTP/WebSocket (SC-8, SC-8(1),
+    SC-13).
+  - `transfer-ssh-policy-pq`: Transfer Family SFTP server policies; no interim
+    tier (SC-8, SC-8(1), SC-13).
+  - `cloudfront-viewer-tls-policy-pq`: CloudFront viewer policies and the
+    default certificate; no interim tier (SC-8, SC-8(1), SC-13).
+- `docs/pqc-allow-list.yaml`: the shared copy of the PQC policy lists, taken
+  from the AWS documentation on 2026-12-05. `check-rules.sh` fails when it and
+  the rules disagree.
+
 ## [0.3.1] - 2026-12-04
 
 ### Fixed

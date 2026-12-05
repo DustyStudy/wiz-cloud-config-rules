@@ -1,0 +1,29 @@
+id: cloudfront-viewer-tls-policy-pq
+name: CloudFront viewer TLS policy allows only TLS 1.2 or later, with PQ key exchange on TLS 1.3
+description: >-
+  PQC readiness. Every CloudFront viewer security policy offers the hybrid post-quantum groups
+  X25519MLKEM768 and SecP256r1MLKEM768 on TLS 1.3 (commercial PQ, not CNSA 2.0), so the minimum
+  protocol decides the grade. A distribution fails when it uses the default CloudFront certificate
+  (always TLSv1), has no viewer certificate settings, or has a minimum protocol version other than
+  TLSv1.2_2018, TLSv1.2_2019, TLSv1.2_2021, TLSv1.2_2025 or TLSv1.3_2025, matched by exact name.
+  There is no interim tier. The configuration may be nested under Distribution and
+  DistributionConfig or sit directly on the resource.
+severity: HIGH
+target_native_types: [distribution]
+nist_800_53: [SC-8, SC-8(1), SC-13]
+advisory: "NSA CSA PP-26-4956 (Immediate Actions to Push Toward Post-Quantum, Dec 2026), section 2"
+remediation: |
+  Use a custom ACM certificate and a TLS 1.2+ viewer security policy. The default
+  *.cloudfront.net certificate cannot be moved off TLSv1.
+
+  ```hcl
+  resource "aws_cloudfront_distribution" "this" {
+    # ...
+
+    viewer_certificate {
+      acm_certificate_arn      = aws_acm_certificate.this.arn
+      ssl_support_method       = "sni-only"
+      minimum_protocol_version = "TLSv1.2_2025"
+    }
+  }
+  ```
