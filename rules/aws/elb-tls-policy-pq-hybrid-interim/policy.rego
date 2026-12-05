@@ -21,7 +21,7 @@ fieldd(obj, pascal, camel, d) := v if {
 # Graded against NSA CSA PP-26-4956 (Dec 2026), section 2. Policy data: ALB and NLB security
 # policy docs, 2026-12-05. Shared copy of the lists: docs/pqc-allow-list.yaml.
 # PQ key exchange and TLS 1.2 or later. The hybrid groups (X25519MLKEM768 and others) are
-# commercial PQ, not CNSA 2.0; only the CNSA2 interop policies offer ML-KEM-1024 alone.
+# commercial PQ, not CNSA 2.0; only CNSA2-INTEROP1 (TLS 1.3 only) offers ML-KEM-1024 alone; INTEROP2 also allows TLS 1.2.
 pq_policies := {
 	"ELBSecurityPolicy-TLS13-1-3-PQ-2025-09",
 	"ELBSecurityPolicy-TLS13-1-2-PQ-2025-09",

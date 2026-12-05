@@ -51,20 +51,24 @@ listed := {"SFTP"} if count(protocols) == 0
 
 policy := prop("SecurityPolicyName", "securityPolicyName", "")
 
-# Skip only when a readable protocol list shows no SFTP.
+# The policies' ML-KEM covers SSH key exchange only: FTPS and AS2 use classical TLS, FTP is cleartext.
+other_protocols := listed - {"SFTP"}
+
 default result := "pass"
 
-result := "skip" if {
-	not "SFTP" in listed
+result := "fail" if {
+	count(other_protocols) > 0
 } else := "fail" if {
 	not policy in pq_policies
 }
 
-currentConfiguration := sprintf("SFTP server security policy %v has no ML-KEM key exchange (NSA CSA PP-26-4956, section 2).", [policy]) if {
+currentConfiguration := sprintf("Server also offers %v, which have no ML-KEM key exchange (NSA CSA PP-26-4956, section 2).", [concat(", ", sort(other_protocols))]) if {
+	count(other_protocols) > 0
+} else := sprintf("SFTP server security policy %v has no ML-KEM key exchange (NSA CSA PP-26-4956, section 2).", [policy]) if {
 	result == "fail"
 	policy != ""
 } else := "SFTP server has no security policy name, so a default without ML-KEM applies." if {
 	result == "fail"
 }
 
-expectedConfiguration := "SFTP server uses TransferSecurityPolicy-2025-03, TransferSecurityPolicy-FIPS-2025-03 or TransferSecurityPolicy-AS2Restricted-2025-07."
+expectedConfiguration := "Server offers only SFTP and uses TransferSecurityPolicy-2025-03, TransferSecurityPolicy-FIPS-2025-03 or TransferSecurityPolicy-AS2Restricted-2025-07."

@@ -1,12 +1,13 @@
 id: transfer-ssh-policy-pq
 name: Transfer Family SFTP server uses a post-quantum SSH security policy
 description: >-
-  PQC readiness. A Transfer Family server that offers SFTP fails when its security policy has no
+  PQC readiness. A Transfer Family server fails when its security policy has no
   ML-KEM SSH key exchange. TransferSecurityPolicy-2025-03, TransferSecurityPolicy-FIPS-2025-03 and
   TransferSecurityPolicy-AS2Restricted-2025-07 pass, matched by exact name. There is no interim
   tier: every other policy offers curve25519, nistp256 or DH group exchange. A server with no policy
   name fails. A missing, empty or unreadable protocol list counts as SFTP, the AWS default; protocol
-  names are compared without regard to case. Servers whose protocol list has no SFTP are skipped.
+  names are compared without regard to case. A server that also offers FTPS, AS2 (classical TLS)
+  or FTP (cleartext) fails even on a PQ policy, because the policies' ML-KEM covers SSH only.
   Fields are read nested under Server or flat on the resource.
 severity: HIGH
 target_native_types: [server]

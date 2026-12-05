@@ -71,7 +71,7 @@ flowchart LR
 | [`elb-tls-policy-pq-hybrid-interim`](rules/aws/elb-tls-policy-pq-hybrid-interim) | PQC interim tier: the listener policy is classical TLS 1.3 only or strict RFC 9151 TLS 1.2 | MEDIUM | SC-8, SC-8(1), SC-13 |
 | [`apigw-domain-tls-policy-pq`](rules/aws/apigw-domain-tls-policy-pq) | PQC FAIL tier: a custom domain's policy is missing or allows classical TLS 1.2 (`TLS_1_0`, `TLS_1_2`, ...) | HIGH | SC-8, SC-8(1), SC-13 |
 | [`apigw-domain-tls-policy-pq-interim`](rules/aws/apigw-domain-tls-policy-pq-interim) | PQC interim tier: the domain policy is classical TLS 1.3 only | MEDIUM | SC-8, SC-8(1), SC-13 |
-| [`transfer-ssh-policy-pq`](rules/aws/transfer-ssh-policy-pq) | PQC: an SFTP server's policy is missing or has no ML-KEM SSH key exchange (no interim tier) | HIGH | SC-8, SC-8(1), SC-13 |
+| [`transfer-ssh-policy-pq`](rules/aws/transfer-ssh-policy-pq) | PQC: a Transfer server offers FTP, FTPS or AS2, or its SSH policy is missing or has no ML-KEM key exchange (no interim tier) | HIGH | SC-8, SC-8(1), SC-13 |
 | [`cloudfront-viewer-tls-policy-pq`](rules/aws/cloudfront-viewer-tls-policy-pq) | PQC: a distribution uses the default certificate or a viewer policy that allows TLS below 1.2 (every policy offers hybrid PQ on TLS 1.3; no interim tier) | HIGH | SC-8, SC-8(1), SC-13 |
 
 ### Post-quantum (PQC) readiness rules
@@ -90,8 +90,9 @@ skip, so each graded resource has two rules, and severity carries the tier:
 
 PASS is not the same as CNSA 2.0. The AWS hybrid TLS policies offer
 `X25519MLKEM768`, `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`: commercial
-post-quantum, but CNSA 2.0 requires ML-KEM-1024, which only the two ALB
-`CNSA2-INTEROP` policies offer alone. Likewise `ML_DSA_44`/`ML_DSA_65` and
+post-quantum, but CNSA 2.0 requires ML-KEM-1024, which only the ALB
+`CNSA2-INTEROP1` policy offers alone (`INTEROP2` also allows TLS 1.2, which has
+no ML-KEM, so it passes but is not CNSA 2.0). Likewise `ML_DSA_44`/`ML_DSA_65` and
 `ML_KEM_512`/`ML_KEM_768` KMS keys pass, while only `ML_DSA_87` and
 `ML_KEM_1024` meet CNSA 2.0. ELB PQ policies that still allow TLS 1.0
 (`...-TLS13-1-0-PQ-2025-09`, `...-TLS13-1-0-FIPS-PQ-2025-09`) fail, because

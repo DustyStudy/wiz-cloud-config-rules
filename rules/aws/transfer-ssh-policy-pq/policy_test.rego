@@ -50,16 +50,16 @@ test_non_list_protocols_default_to_sftp if {
 	wiz.result == "fail" with input as {"Protocols": 5, "SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
 }
 
-test_mixed_protocols_graded if {
-	wiz.result == "pass" with input as {"Server": {"SecurityPolicyName": "TransferSecurityPolicy-2025-03", "Protocols": ["FTPS", "SFTP"]}}
+test_mixed_protocols_fail if {
+	wiz.result == "fail" with input as {"Server": {"SecurityPolicyName": "TransferSecurityPolicy-2025-03", "Protocols": ["FTPS", "SFTP"]}}
 }
 
-test_ftps_only_skips if {
-	wiz.result == "skip" with input as {"Server": {"SecurityPolicyName": "TransferSecurityPolicy-2018-11", "Protocols": ["FTPS"]}}
+test_ftps_only_fails if {
+	wiz.result == "fail" with input as {"Server": {"SecurityPolicyName": "TransferSecurityPolicy-2018-11", "Protocols": ["FTPS"]}}
 }
 
-test_as2_only_skips if {
-	wiz.result == "skip" with input as {"Protocols": ["AS2"], "SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
+test_as2_only_fails if {
+	wiz.result == "fail" with input as {"Protocols": ["AS2"], "SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
 }
 
 test_empty_wrapper_reads_flat_fields if {
@@ -80,4 +80,8 @@ test_fail_message_policy if {
 
 test_fail_message_missing if {
 	wiz.currentConfiguration == "SFTP server has no security policy name, so a default without ML-KEM applies." with input as {}
+}
+
+test_fail_message_other_protocols if {
+	wiz.currentConfiguration == "Server also offers FTP, FTPS, which have no ML-KEM key exchange (NSA CSA PP-26-4956, section 2)." with input as {"Protocols": ["SFTP", "ftps", "FTP"], "SecurityPolicyName": "TransferSecurityPolicy-2025-03"}
 }

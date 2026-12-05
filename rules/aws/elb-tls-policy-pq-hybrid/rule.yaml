@@ -19,7 +19,7 @@ advisory: "NSA CSA PP-26-4956 (Immediate Actions to Push Toward Post-Quantum, De
 remediation: |
   Move the listener to a TLS 1.2+ post-quantum policy. ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09
   keeps TLS 1.2 fallback for clients without ML-KEM; use the -FIPS-PQ- variant where FIPS is
-  required, or a CNSA2 interop policy on an ALB for CNSA 2.0 (ML-KEM-1024).
+  required, or the CNSA2-INTEROP1 policy on an ALB for CNSA 2.0 (ML-KEM-1024).
 
   ```hcl
   resource "aws_lb_listener" "https" {
