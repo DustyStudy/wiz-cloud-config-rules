@@ -1,5 +1,6 @@
 package wiz
 
+import future.keywords.contains
 import future.keywords.if
 import future.keywords.in
 
@@ -17,8 +18,8 @@ fieldd(obj, pascal, camel, d) := v if {
 	v != null
 } else := d
 
-# API Gateway policies with PQ hybrid key exchange (supported security policies doc and SDK enum, 2026-12-05).
-# Keep in sync with prowler-aws-template's PQ allow list.
+# Graded against NSA CSA PP-26-4956 (Dec 2026), section 2. Policy data: API Gateway supported
+# security policies doc and SDK enum, 2026-12-05. Shared copy of the lists: docs/pqc-allow-list.yaml.
 pq_policies := {
 	"SecurityPolicy_TLS13_1_2_PQ_2025_09",
 	"SecurityPolicy_TLS13_1_2_PFS_PQ_2025_09",
@@ -28,18 +29,52 @@ pq_policies := {
 	"SecurityPolicy_TLS13_1_2_Ext2_FIPS_PQ_2025_09",
 }
 
-# A missing policy means the default, TLS_1_2, which has no PQ key exchange.
-policy := fieldd(input, "SecurityPolicy", "securityPolicy", "")
+# Classical TLS 1.3 only.
+cnsa1_policies := {
+	"SecurityPolicy_TLS13_1_3_2025_09",
+	"SecurityPolicy_TLS13_1_3_FIPS_2025_09",
+	"SecurityPolicy_TLS13_2025_EDGE",
+}
+
+# REST API (v1) domains carry SecurityPolicy on the resource; HTTP/WebSocket (v2) domains carry it
+# in each DomainNameConfigurations entry. Grade every policy found; none found means the default,
+# TLS_1_2, which allows suites outside CNSA 1.0.
+configs := fieldd(input, "DomainNameConfigurations", "domainNameConfigurations", [])
+
+found contains p if {
+	p := fieldd(input, "SecurityPolicy", "securityPolicy", "")
+	p != ""
+}
+
+found contains p if {
+	some c in configs
+	p := fieldd(c, "SecurityPolicy", "securityPolicy", "")
+	p != ""
+}
+
+policies := found if count(found) > 0
+
+policies := {"TLS_1_2"} if count(found) == 0
+
+failing := {p | some p in policies; not p in pq_policies; not p in cnsa1_policies}
+
+interim := {p | some p in policies; p in cnsa1_policies}
+
+tier := "fail" if {
+	count(failing) > 0
+} else := "interim" if {
+	count(interim) > 0
+} else := "pass"
 
 default result := "pass"
 
-result := "fail" if not policy in pq_policies
+result := "fail" if tier == "fail"
 
-currentConfiguration := sprintf("Security policy %v has no post-quantum key exchange.", [policy]) if {
+currentConfiguration := sprintf("Security policy %v has no PQ key exchange and allows TLS 1.2 suites outside CNSA 1.0 (NSA CSA PP-26-4956, section 2).", [concat(", ", sort(failing))]) if {
 	result == "fail"
-	policy != ""
-} else := "No security policy is set, so the TLS_1_2 default applies." if {
+	count(found) > 0
+} else := "No security policy is reported, so the TLS_1_2 default is assumed." if {
 	result == "fail"
 }
 
-expectedConfiguration := "Custom domain name uses an API Gateway security policy with PQ in its name, such as SecurityPolicy_TLS13_1_2_PQ_2025_09."
+expectedConfiguration := "Custom domain uses a PQ security policy, such as SecurityPolicy_TLS13_1_2_PQ_2025_09."

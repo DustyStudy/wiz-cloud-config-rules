@@ -8,21 +8,24 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Post-quantum (PQC) readiness rules, read-only, flagging every classical
-  public-key use at one severity (MEDIUM):
-  - `kms-key-spec-pqc-ready`: KMS keys with an `RSA_*`, `ECC_*` or `SM2` key
-    spec fail (SC-12, SC-13).
-  - `acm-cert-key-algorithm-pqc`: ACM certificates with RSA or EC keys fail;
-    today that is every certificate (SC-12, SC-13, SC-17).
-  - `elb-tls-policy-pq-hybrid`: ALB HTTPS and NLB TLS listeners fail unless
-    their security policy offers ML-KEM key exchange (SC-8, SC-8(1), SC-13).
-  - `apigw-domain-tls-policy-pq`: API Gateway custom domains fail unless
-    their security policy is a `..._PQ_2025_09` policy (SC-8, SC-8(1), SC-13).
-  - `transfer-ssh-policy-pq`: Transfer Family SFTP servers fail unless their
-    security policy has ML-KEM SSH key exchange (SC-8, SC-8(1), SC-13).
-- Policy allow lists were confirmed in the AWS documentation on 2026-12-05.
-  CloudFront was not added: its documentation names no viewer policy with
-  ML-KEM key exchange.
+- Post-quantum (PQC) readiness rules, graded against NSA CSA PP-26-4956
+  (December 2026). Each base rule fails on the FAIL tier (HIGH); each
+  `-interim` rule fails on the CNSA 1.0 interim tier (MEDIUM):
+  - `kms-key-spec-pqc-ready`, `kms-key-spec-pqc-ready-interim`: KMS key specs
+    (SC-12, SC-13).
+  - `acm-cert-key-algorithm-pqc`, `acm-cert-key-algorithm-pqc-interim`: ACM
+    certificate keys (SC-12, SC-13, SC-17).
+  - `elb-tls-policy-pq-hybrid`, `elb-tls-policy-pq-hybrid-interim`: ALB HTTPS
+    and NLB TLS listener policies (SC-8, SC-8(1), SC-13).
+  - `apigw-domain-tls-policy-pq`, `apigw-domain-tls-policy-pq-interim`: API
+    Gateway custom domain policies, REST and HTTP/WebSocket (SC-8, SC-8(1),
+    SC-13).
+  - `transfer-ssh-policy-pq`: Transfer Family SFTP server policies; no interim
+    tier (SC-8, SC-8(1), SC-13).
+- `docs/pqc-allow-list.yaml`: the shared copy of the PQC policy lists, taken
+  from the AWS documentation on 2026-12-05. `check-rules.sh` fails when it and
+  the rules disagree. CloudFront was not added: its documentation names no
+  viewer policy with ML-KEM key exchange.
 
 ## [0.3.1] - 2026-12-04
 

@@ -1,5 +1,6 @@
 package wiz
 
+import future.keywords.contains
 import future.keywords.if
 import future.keywords.in
 
@@ -17,32 +18,47 @@ fieldd(obj, pascal, camel, d) := v if {
 	v != null
 } else := d
 
-# Transfer Family policies whose SshKexs include ML-KEM hybrids (security policies doc, 2026-12-05).
-# Keep in sync with prowler-aws-template's PQ allow list.
+# Graded against NSA CSA PP-26-4956 (Dec 2026), section 2. No interim tier: every non-ML-KEM policy
+# offers curve25519, nistp256 or DH group exchange. Policies whose SshKexs include ML-KEM hybrids
+# (security policies doc, 2026-12-05); shared copy of the list: docs/pqc-allow-list.yaml.
 pq_policies := {
 	"TransferSecurityPolicy-2025-03",
 	"TransferSecurityPolicy-FIPS-2025-03",
 	"TransferSecurityPolicy-AS2Restricted-2025-07",
 }
 
-server := fieldd(input, "Server", "server", input)
+server := fieldd(input, "Server", "server", {})
 
-# AWS defaults Protocols to SFTP when none are given.
-protocols := fieldd(server, "Protocols", "protocols", ["SFTP"])
+prop(pascal, camel, d) := fieldd(server, pascal, camel, d) if {
+	is_object(server)
+	fieldd(server, pascal, camel, null) != null
+} else := fieldd(input, pascal, camel, d)
 
-policy := fieldd(server, "SecurityPolicyName", "securityPolicyName", "")
+raw_protocols := prop("Protocols", "protocols", [])
 
-sftp if "SFTP" in protocols
+# AWS defaults Protocols to SFTP when none are given; a lone string counts as one protocol.
+protocols := {upper(p) | some p in raw_protocols; is_string(p)} if {
+	is_array(raw_protocols)
+} else := {upper(raw_protocols)} if {
+	is_string(raw_protocols)
+} else := set()
 
+listed := protocols if count(protocols) > 0
+
+listed := {"SFTP"} if count(protocols) == 0
+
+policy := prop("SecurityPolicyName", "securityPolicyName", "")
+
+# Skip only when a readable protocol list shows no SFTP.
 default result := "pass"
 
 result := "skip" if {
-	not sftp
+	not "SFTP" in listed
 } else := "fail" if {
 	not policy in pq_policies
 }
 
-currentConfiguration := sprintf("SFTP server security policy %v has no ML-KEM key exchange.", [policy]) if {
+currentConfiguration := sprintf("SFTP server security policy %v has no ML-KEM key exchange (NSA CSA PP-26-4956, section 2).", [policy]) if {
 	result == "fail"
 	policy != ""
 } else := "SFTP server has no security policy name, so a default without ML-KEM applies." if {

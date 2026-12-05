@@ -1,5 +1,6 @@
 package wiz
 
+import future.keywords.contains
 import future.keywords.if
 import future.keywords.in
 
@@ -17,44 +18,73 @@ fieldd(obj, pascal, camel, d) := v if {
 	v != null
 } else := d
 
-# Listener policies with ML-KEM key exchange, from the ALB and NLB security policy docs (2026-12-05).
-# Keep in sync with prowler-aws-template's PQ allow list.
+# Graded against NSA CSA PP-26-4956 (Dec 2026), section 2. Policy data: ALB and NLB security
+# policy docs, 2026-12-05. Shared copy of the lists: docs/pqc-allow-list.yaml.
+# PQ key exchange and TLS 1.2 or later. The hybrid groups (X25519MLKEM768 and others) are
+# commercial PQ, not CNSA 2.0; only the CNSA2 interop policies offer ML-KEM-1024 alone.
 pq_policies := {
 	"ELBSecurityPolicy-TLS13-1-3-PQ-2025-09",
 	"ELBSecurityPolicy-TLS13-1-2-PQ-2025-09",
 	"ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09",
 	"ELBSecurityPolicy-TLS13-1-2-Ext2-PQ-2025-09",
 	"ELBSecurityPolicy-TLS13-1-2-Ext1-PQ-2025-09",
-	"ELBSecurityPolicy-TLS13-1-0-PQ-2025-09",
 	"ELBSecurityPolicy-TLS13-1-3-FIPS-PQ-2025-09",
 	"ELBSecurityPolicy-TLS13-1-2-FIPS-PQ-2025-09",
 	"ELBSecurityPolicy-TLS13-1-2-Res-FIPS-PQ-2025-09",
 	"ELBSecurityPolicy-TLS13-1-2-Ext2-FIPS-PQ-2025-09",
 	"ELBSecurityPolicy-TLS13-1-2-Ext1-FIPS-PQ-2025-09",
 	"ELBSecurityPolicy-TLS13-1-2-Ext0-FIPS-PQ-2025-09",
-	"ELBSecurityPolicy-TLS13-1-0-FIPS-PQ-2025-09",
-	# CNSA 2.0 interop (ALB only): ML-KEM-1024 rather than a hybrid group.
 	"ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07",
 	"ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP2-FIPS-PQ-2026-07",
+}
+
+# Classical TLS 1.3 only, or TLS 1.2 with CNSA 1.0 suites only (strict RFC 9151).
+# ELBSecurityPolicy-TLS13-1-0-PQ-2025-09 and -TLS13-1-0-FIPS-PQ-2025-09 allow TLS 1.0, so they fail.
+cnsa1_policies := {
+	"ELBSecurityPolicy-TLS13-1-3-2021-06",
+	"ELBSecurityPolicy-TLS13-1-3-FIPS-2023-04",
+	"ELBSecurityPolicy-TLS13-1-3-RFC9151-FIPS-2023-07",
+	"ELBSecurityPolicy-TLS13-1-2-RFC9151-FIPS-2023-07",
 }
 
 protocol := fieldd(input, "Protocol", "protocol", "")
 
 ssl_policy := fieldd(input, "SslPolicy", "sslPolicy", "")
 
+# Skip only a listener that is known to be plain (HTTP, TCP, UDP, TCP_UDP), or that shows neither
+# a protocol nor a policy. A missing protocol with a policy present is still graded.
+out_of_scope if {
+	is_string(protocol)
+	protocol != ""
+	not upper(protocol) in {"HTTPS", "TLS"}
+}
+
+out_of_scope if {
+	protocol == ""
+	ssl_policy == ""
+}
+
+tier := "skip" if {
+	out_of_scope
+} else := "pass" if {
+	ssl_policy in pq_policies
+} else := "interim" if {
+	ssl_policy in cnsa1_policies
+} else := "fail"
+
 default result := "pass"
 
 result := "skip" if {
-	not protocol in {"HTTPS", "TLS"}
+	tier == "skip"
 } else := "fail" if {
-	not ssl_policy in pq_policies
+	tier == "fail"
 }
 
-currentConfiguration := sprintf("Listener security policy %v has no ML-KEM key exchange.", [ssl_policy]) if {
+currentConfiguration := sprintf("Listener security policy %v has no PQ key exchange and allows classical TLS below CNSA 1.0 (NSA CSA PP-26-4956, section 2).", [ssl_policy]) if {
 	result == "fail"
 	ssl_policy != ""
 } else := "Listener has no security policy." if {
 	result == "fail"
 }
 
-expectedConfiguration := "HTTPS or TLS listener uses an ELB security policy with ML-KEM key exchange, such as ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09."
+expectedConfiguration := "Listener uses a TLS 1.2+ ELB policy with ML-KEM key exchange, such as ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09."

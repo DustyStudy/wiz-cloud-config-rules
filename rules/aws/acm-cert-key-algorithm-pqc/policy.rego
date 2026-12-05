@@ -1,5 +1,6 @@
 package wiz
 
+import future.keywords.contains
 import future.keywords.if
 import future.keywords.in
 
@@ -17,26 +18,46 @@ fieldd(obj, pascal, camel, d) := v if {
 	v != null
 } else := d
 
-# Certificate details may be nested (DescribeCertificate response) or flat on the resource.
-cert := fieldd(input, "Certificate", "certificate", input)
+# Graded against NSA CSA PP-26-4956 (Dec 2026), sections 3-4 and the CNSA 1.0 appendix.
+# Shared copy of the lists: docs/pqc-allow-list.yaml.
+# Certificate details may be nested (DescribeCertificate response) or flat on the resource; read both.
+cert := fieldd(input, "Certificate", "certificate", {})
 
-algorithm := fieldd(cert, "KeyAlgorithm", "keyAlgorithm", "")
+alg_in(obj) := fieldd(obj, "KeyAlgorithm", "keyAlgorithm", "")
 
-# RequestCertificate spells key algorithms RSA_2048 / EC_prime256v1; DescribeCertificate returns RSA-2048 / EC-prime256v1.
+algorithm := alg_in(cert) if {
+	is_object(cert)
+	alg_in(cert) != ""
+} else := alg_in(input)
+
+# RequestCertificate spells RSA_2048 / EC_prime256v1; DescribeCertificate returns RSA-2048 / EC-prime256v1.
+normalized := upper(replace(algorithm, "-", "_")) if is_string(algorithm)
+
+cnsa1_algorithms := {"RSA_3072", "RSA_4096", "EC_SECP384R1", "EC_SECP521R1"}
+
 classical if {
-	is_string(algorithm)
-	some prefix in {"RSA_", "EC_", "RSA-", "EC-"}
-	startswith(algorithm, prefix)
+	some prefix in {"RSA_", "EC_"}
+	startswith(normalized, prefix)
 }
+
+tier := "skip" if {
+	algorithm == ""
+} else := "fail" if {
+	not is_string(algorithm)
+} else := "interim" if {
+	normalized in cnsa1_algorithms
+} else := "fail" if {
+	classical
+} else := "pass"
 
 default result := "pass"
 
 result := "skip" if {
-	algorithm == ""
+	tier == "skip"
 } else := "fail" if {
-	classical
+	tier == "fail"
 }
 
-currentConfiguration := sprintf("Certificate key algorithm is %v, a classical public-key algorithm.", [algorithm]) if result == "fail"
+currentConfiguration := sprintf("Certificate key algorithm %v is below CNSA 1.0 (NSA CSA PP-26-4956, sections 3-4).", [algorithm]) if result == "fail"
 
-expectedConfiguration := "Certificate uses a post-quantum key algorithm, or the RSA/EC certificate is on a recorded PQC migration plan."
+expectedConfiguration := "Certificate key is at least CNSA 1.0: RSA 3072 or 4096, or EC secp384r1 or secp521r1."

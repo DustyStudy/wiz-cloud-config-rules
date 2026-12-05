@@ -1,16 +1,17 @@
 id: transfer-ssh-policy-pq
 name: Transfer Family SFTP server uses a post-quantum SSH security policy
 description: >-
-  Post-quantum readiness check. A Transfer Family server that offers SFTP fails when its security
-  policy is not one whose SSH key exchanges include ML-KEM hybrids:
-  TransferSecurityPolicy-2025-03, TransferSecurityPolicy-FIPS-2025-03 or
-  TransferSecurityPolicy-AS2Restricted-2025-07, matched by exact name. A server with no security
-  policy name fails. A server with no protocols listed is treated as SFTP, the AWS default.
-  Servers without SFTP are skipped. The server may be nested under Server or sit directly on the
-  resource.
-severity: MEDIUM
+  PQC readiness. A Transfer Family server that offers SFTP fails when its security policy has no
+  ML-KEM SSH key exchange. TransferSecurityPolicy-2025-03, TransferSecurityPolicy-FIPS-2025-03 and
+  TransferSecurityPolicy-AS2Restricted-2025-07 pass, matched by exact name. There is no interim
+  tier: every other policy offers curve25519, nistp256 or DH group exchange. A server with no policy
+  name fails. A missing, empty or unreadable protocol list counts as SFTP, the AWS default; protocol
+  names are compared without regard to case. Servers whose protocol list has no SFTP are skipped.
+  Fields are read nested under Server or flat on the resource.
+severity: HIGH
 target_native_types: [server]
 nist_800_53: [SC-8, SC-8(1), SC-13]
+advisory: "NSA CSA PP-26-4956 (Immediate Actions to Push Toward Post-Quantum, Dec 2026), section 2"
 remediation: |
   Move the server to a post-quantum SSH policy.
 

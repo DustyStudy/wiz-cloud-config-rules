@@ -29,4 +29,13 @@ for dir in rules/aws/*/; do
     status=1
   fi
 done
+
+# docs/pqc-allow-list.yaml is the shared copy of the PQC policy lists: both sides must name the same policies.
+listed=$(awk '/^  fail_notes:/ { s = 1; next } /^ ?[a-z]/ { s = 0 } !s && /^    - / { print $2 }' docs/pqc-allow-list.yaml | sort -u)
+in_rules=$(grep -ohE '^	"(ELBSecurityPolicy-|SecurityPolicy_|TransferSecurityPolicy-)[^"]*",' rules/aws/*/policy.rego | tr -d '\t",' | sort -u)
+if [ "${listed}" != "${in_rules}" ]; then
+  echo "docs/pqc-allow-list.yaml and the PQC rules list different policies:" >&2
+  diff <(echo "${listed}") <(echo "${in_rules}") >&2
+  status=1
+fi
 exit "${status}"

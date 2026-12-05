@@ -1,33 +1,21 @@
 package wiz_test
 
+import future.keywords.every
 import future.keywords.if
+import future.keywords.in
 
 import data.wiz
 
-server(policy, protocols) := {"Server": {"SecurityPolicyName": policy, "Protocols": protocols}}
-
-test_2025_03_passes if {
-	wiz.result == "pass" with input as server("TransferSecurityPolicy-2025-03", ["SFTP"])
+test_pq_policies_pass if {
+	every p in ["TransferSecurityPolicy-2025-03", "TransferSecurityPolicy-FIPS-2025-03", "TransferSecurityPolicy-AS2Restricted-2025-07"] {
+		wiz.result == "pass" with input as {"Server": {"SecurityPolicyName": p, "Protocols": ["SFTP"]}}
+	}
 }
 
-test_fips_2025_03_passes if {
-	wiz.result == "pass" with input as server("TransferSecurityPolicy-FIPS-2025-03", ["SFTP", "FTPS"])
-}
-
-test_as2_restricted_passes if {
-	wiz.result == "pass" with input as server("TransferSecurityPolicy-AS2Restricted-2025-07", ["SFTP", "AS2"])
-}
-
-test_2024_01_fails if {
-	wiz.result == "fail" with input as server("TransferSecurityPolicy-2024-01", ["SFTP"])
-}
-
-test_ssh_audit_compliant_fails if {
-	wiz.result == "fail" with input as server("TransferSecurityPolicy-SshAuditCompliant-2025-02", ["SFTP"])
-}
-
-test_deprecated_experimental_pq_fails if {
-	wiz.result == "fail" with input as server("TransferSecurityPolicy-PQ-SSH-Experimental-2023-04", ["SFTP"])
+test_other_policies_fail if {
+	every p in ["TransferSecurityPolicy-2024-01", "TransferSecurityPolicy-SshAuditCompliant-2025-02", "TransferSecurityPolicy-FIPS-2024-05", "TransferSecurityPolicy-2018-11", "TransferSecurityPolicy-PQ-SSH-Experimental-2023-04"] {
+		wiz.result == "fail" with input as {"Server": {"SecurityPolicyName": p, "Protocols": ["SFTP"]}}
+	}
 }
 
 test_policy_missing_fails if {
@@ -38,12 +26,36 @@ test_protocols_missing_defaults_to_sftp if {
 	wiz.result == "fail" with input as {"SecurityPolicyName": "TransferSecurityPolicy-2018-11"}
 }
 
+test_empty_protocols_defaults_to_sftp if {
+	wiz.result == "fail" with input as {"Protocols": [], "SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
+}
+
+test_string_protocol_graded if {
+	wiz.result == "fail" with input as {"Protocols": "SFTP", "SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
+}
+
+test_lowercase_protocol_graded if {
+	wiz.result == "fail" with input as {"Protocols": ["sftp"], "SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
+}
+
+test_non_list_protocols_default_to_sftp if {
+	wiz.result == "fail" with input as {"Protocols": 5, "SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
+}
+
+test_mixed_protocols_graded if {
+	wiz.result == "pass" with input as {"Server": {"SecurityPolicyName": "TransferSecurityPolicy-2025-03", "Protocols": ["FTPS", "SFTP"]}}
+}
+
 test_ftps_only_skips if {
-	wiz.result == "skip" with input as server("TransferSecurityPolicy-2018-11", ["FTPS"])
+	wiz.result == "skip" with input as {"Server": {"SecurityPolicyName": "TransferSecurityPolicy-2018-11", "Protocols": ["FTPS"]}}
 }
 
 test_as2_only_skips if {
-	wiz.result == "skip" with input as server("TransferSecurityPolicy-2024-01", ["AS2"])
+	wiz.result == "skip" with input as {"Protocols": ["AS2"], "SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
+}
+
+test_empty_wrapper_reads_flat_fields if {
+	wiz.result == "fail" with input as {"Server": {}, "SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
 }
 
 test_camel_case_passes if {
@@ -55,7 +67,7 @@ test_null_pascal_falls_back_to_camel if {
 }
 
 test_fail_message_policy if {
-	wiz.currentConfiguration == "SFTP server security policy TransferSecurityPolicy-2024-01 has no ML-KEM key exchange." with input as server("TransferSecurityPolicy-2024-01", ["SFTP"])
+	wiz.currentConfiguration == "SFTP server security policy TransferSecurityPolicy-2024-01 has no ML-KEM key exchange (NSA CSA PP-26-4956, section 2)." with input as {"SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
 }
 
 test_fail_message_missing if {

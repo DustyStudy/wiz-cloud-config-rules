@@ -63,18 +63,44 @@ flowchart LR
 | [`rds-encrypted-not-public`](rules/aws/rds-encrypted-not-public) | A DB instance has unencrypted storage, no KMS key, or `PubliclyAccessible` not `false` | HIGH | SC-28, SC-28(1), SC-7 |
 | [`ebs-volume-encrypted`](rules/aws/ebs-volume-encrypted) | An EBS volume is not encrypted | HIGH | SC-28, SC-28(1) |
 | [`cloudwatch-log-group-retention-kms`](rules/aws/cloudwatch-log-group-retention-kms) | A log group has no KMS key, or expires logs in under 365 days (never-expire passes) | MEDIUM | AU-9, AU-11 |
-| [`kms-key-spec-pqc-ready`](rules/aws/kms-key-spec-pqc-ready) | PQC: the key spec is `RSA_*`, `ECC_*` or `SM2` | MEDIUM | SC-12, SC-13 |
-| [`acm-cert-key-algorithm-pqc`](rules/aws/acm-cert-key-algorithm-pqc) | PQC: the certificate key is RSA or EC (today, every ACM certificate: an inventory to migrate) | MEDIUM | SC-12, SC-13, SC-17 |
-| [`elb-tls-policy-pq-hybrid`](rules/aws/elb-tls-policy-pq-hybrid) | PQC: an HTTPS or TLS listener's security policy is missing or not one of the 15 `ELBSecurityPolicy-...-PQ-...` policies with ML-KEM key exchange | MEDIUM | SC-8, SC-8(1), SC-13 |
-| [`apigw-domain-tls-policy-pq`](rules/aws/apigw-domain-tls-policy-pq) | PQC: a custom domain's security policy is missing or not one of the six `SecurityPolicy_TLS13_1_2_..._PQ_2025_09` policies (edge-optimized domains have none yet) | MEDIUM | SC-8, SC-8(1), SC-13 |
-| [`transfer-ssh-policy-pq`](rules/aws/transfer-ssh-policy-pq) | PQC: an SFTP server's security policy is missing or has no ML-KEM SSH key exchange (`TransferSecurityPolicy-2025-03`, `-FIPS-2025-03` and `-AS2Restricted-2025-07` pass) | MEDIUM | SC-8, SC-8(1), SC-13 |
+| [`kms-key-spec-pqc-ready`](rules/aws/kms-key-spec-pqc-ready) | PQC FAIL tier: the key spec is below CNSA 1.0 (`RSA_2048`, `ECC_NIST_P256`, `ECC_SECG_P256K1`, `ECC_NIST_EDWARDS25519`, `SM2`) | HIGH | SC-12, SC-13 |
+| [`kms-key-spec-pqc-ready-interim`](rules/aws/kms-key-spec-pqc-ready-interim) | PQC interim tier: the key spec is CNSA 1.0 classical (`RSA_3072`, `RSA_4096`, `ECC_NIST_P384`, `ECC_NIST_P521`) | MEDIUM | SC-12, SC-13 |
+| [`acm-cert-key-algorithm-pqc`](rules/aws/acm-cert-key-algorithm-pqc) | PQC FAIL tier: the certificate key is below CNSA 1.0 (RSA 1024/2048, EC prime256v1) | HIGH | SC-12, SC-13, SC-17 |
+| [`acm-cert-key-algorithm-pqc-interim`](rules/aws/acm-cert-key-algorithm-pqc-interim) | PQC interim tier: the certificate key is CNSA 1.0 classical (RSA 3072/4096, EC secp384r1/secp521r1); ACM has no PQ option yet | MEDIUM | SC-12, SC-13, SC-17 |
+| [`elb-tls-policy-pq-hybrid`](rules/aws/elb-tls-policy-pq-hybrid) | PQC FAIL tier: an HTTPS or TLS listener's policy is missing, allows TLS below 1.2 (PQ or not), or allows classical TLS 1.2 outside CNSA 1.0 | HIGH | SC-8, SC-8(1), SC-13 |
+| [`elb-tls-policy-pq-hybrid-interim`](rules/aws/elb-tls-policy-pq-hybrid-interim) | PQC interim tier: the listener policy is classical TLS 1.3 only or strict RFC 9151 TLS 1.2 | MEDIUM | SC-8, SC-8(1), SC-13 |
+| [`apigw-domain-tls-policy-pq`](rules/aws/apigw-domain-tls-policy-pq) | PQC FAIL tier: a custom domain's policy is missing or allows classical TLS 1.2 (`TLS_1_0`, `TLS_1_2`, ...) | HIGH | SC-8, SC-8(1), SC-13 |
+| [`apigw-domain-tls-policy-pq-interim`](rules/aws/apigw-domain-tls-policy-pq-interim) | PQC interim tier: the domain policy is classical TLS 1.3 only | MEDIUM | SC-8, SC-8(1), SC-13 |
+| [`transfer-ssh-policy-pq`](rules/aws/transfer-ssh-policy-pq) | PQC: an SFTP server's policy is missing or has no ML-KEM SSH key exchange (no interim tier) | HIGH | SC-8, SC-8(1), SC-13 |
 
-The five PQC rules respond to the NSA's December 2026 call to move to
-post-quantum cryptography. No guidance yet says which classical algorithms are
-weaker, so they flag every RSA and ECC use at one severity (MEDIUM). Their
-policy allow lists come from the AWS documentation as of 2026-12-05; check the
-lists in each `policy.rego` when AWS adds policies. CloudFront has no rule:
-its documentation names no viewer security policy with ML-KEM key exchange.
+### Post-quantum (PQC) readiness rules
+
+The PQC rules grade resources against NSA Cybersecurity Advisory PP-26-4956,
+"Immediate Actions to Push Toward Post-Quantum" (December 2026): section 1
+(inventory), section 2 (TLS and SSH), sections 3-4 (certificate and CA keys)
+and the CNSA 1.0 / CNSA 2.0 appendix. Wiz rules return only pass, fail or
+skip, so each graded resource has two rules, and severity carries the tier:
+
+| Tier | Meaning | Reported by |
+|---|---|---|
+| PASS | Post-quantum or hybrid PQ key exchange, with TLS 1.2 or later | both rules pass |
+| INTERIM | CNSA 1.0 classical: RSA 3072+, P-384/P-521, classical TLS 1.3, TLS 1.2 with CNSA 1.0 suites only | `*-interim` rule fails, MEDIUM |
+| FAIL | Anything weaker: RSA 2048, P-256, secp256k1, Ed25519, SM2, TLS below 1.2, classical TLS 1.2 outside CNSA 1.0 | base rule fails, HIGH |
+
+PASS is not the same as CNSA 2.0. The AWS hybrid TLS policies offer
+`X25519MLKEM768`, `SecP256r1MLKEM768` and `SecP384r1MLKEM1024`: commercial
+post-quantum, but CNSA 2.0 requires ML-KEM-1024, which only the two ALB
+`CNSA2-INTEROP` policies offer alone. Likewise `ML_DSA_44`/`ML_DSA_65` and
+`ML_KEM_512`/`ML_KEM_768` KMS keys pass, while only `ML_DSA_87` and
+`ML_KEM_1024` meet CNSA 2.0. ELB PQ policies that still allow TLS 1.0
+(`...-TLS13-1-0-PQ-2025-09`, `...-TLS13-1-0-FIPS-PQ-2025-09`) fail, because
+section 2 rules out TLS below 1.2.
+
+The policy lists come from the AWS documentation as of 2026-12-05. Their
+shared copy is [docs/pqc-allow-list.yaml](docs/pqc-allow-list.yaml), which the
+Prowler checks in `prowler-aws-template` also use; `check-rules.sh` fails if it
+and the rules disagree. CloudFront has no rule: its documentation names no
+viewer security policy with ML-KEM key exchange.
 
 The control mappings show which 800-53 controls a rule provides evidence for.
 A rule is partial evidence for a control, not a full implementation of it.
@@ -200,7 +226,10 @@ Evidence and the review findings fixed in this release are in
   Enterprise Server issuer on its own host is not recognised, so such a role
   is skipped.
 - The PQC rules match policy names exactly. A new AWS PQ policy fails until
-  it is added to the rule's allow list.
+  it is added to the rule and to `docs/pqc-allow-list.yaml`.
+- The PQC tiers interpret NSA PP-26-4956 for AWS policy names; the advisory
+  itself does not name AWS policies. Interim TLS 1.3 policies still offer
+  P-256 groups; they are graded interim because section 2 accepts TLS 1.3.
 - The `target_native_types` of the PQC rules (`certificate`, `listener`,
   `domainName`, `server`) are not yet checked against a Wiz tenant; use
   `native_type_overrides` if a name differs.

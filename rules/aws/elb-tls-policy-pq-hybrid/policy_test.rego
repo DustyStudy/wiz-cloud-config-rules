@@ -1,70 +1,63 @@
 package wiz_test
 
+import future.keywords.every
 import future.keywords.if
+import future.keywords.in
 
 import data.wiz
 
-listener(proto, policy) := {"Protocol": proto, "SslPolicy": policy, "Port": 443}
-
-test_alb_res_pq_passes if {
-	wiz.result == "pass" with input as listener("HTTPS", "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09")
+test_pq_policies_pass if {
+	every p in ["ELBSecurityPolicy-TLS13-1-3-PQ-2025-09", "ELBSecurityPolicy-TLS13-1-2-PQ-2025-09", "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09", "ELBSecurityPolicy-TLS13-1-2-Ext2-PQ-2025-09", "ELBSecurityPolicy-TLS13-1-2-Ext1-PQ-2025-09", "ELBSecurityPolicy-TLS13-1-3-FIPS-PQ-2025-09", "ELBSecurityPolicy-TLS13-1-2-FIPS-PQ-2025-09", "ELBSecurityPolicy-TLS13-1-2-Res-FIPS-PQ-2025-09", "ELBSecurityPolicy-TLS13-1-2-Ext2-FIPS-PQ-2025-09", "ELBSecurityPolicy-TLS13-1-2-Ext1-FIPS-PQ-2025-09", "ELBSecurityPolicy-TLS13-1-2-Ext0-FIPS-PQ-2025-09", "ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07", "ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP2-FIPS-PQ-2026-07"] {
+		wiz.result == "pass" with input as {"Protocol": "HTTPS", "SslPolicy": p}
+	}
 }
 
-test_nlb_fips_pq_passes if {
-	wiz.result == "pass" with input as listener("TLS", "ELBSecurityPolicy-TLS13-1-2-Res-FIPS-PQ-2025-09")
+test_cnsa1_policies if {
+	every p in ["ELBSecurityPolicy-TLS13-1-3-2021-06", "ELBSecurityPolicy-TLS13-1-3-FIPS-2023-04", "ELBSecurityPolicy-TLS13-1-3-RFC9151-FIPS-2023-07", "ELBSecurityPolicy-TLS13-1-2-RFC9151-FIPS-2023-07"] {
+		wiz.result == "pass" with input as {"Protocol": "HTTPS", "SslPolicy": p}
+	}
 }
 
-test_ext0_fips_pq_passes if {
-	wiz.result == "pass" with input as listener("TLS", "ELBSecurityPolicy-TLS13-1-2-Ext0-FIPS-PQ-2025-09")
+test_other_policies if {
+	every p in ["ELBSecurityPolicy-TLS13-1-0-PQ-2025-09", "ELBSecurityPolicy-TLS13-1-0-FIPS-PQ-2025-09", "ELBSecurityPolicy-2016-08", "ELBSecurityPolicy-TLS13-1-2-Res-2021-06", "ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04", "ELBSecurityPolicy-TLS13-1-2-Ext0-RFC9151-FIPS-2023-07", "ELBSecurityPolicy-TLS13-1-2-RFC9151-INTEROP4-FIPS-2023-07", "ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP3-FIPS-PQ-2026-07", "elbsecuritypolicy-tls13-1-2-res-pq-2025-09"] {
+		wiz.result == "fail" with input as {"Protocol": "HTTPS", "SslPolicy": p}
+	}
 }
 
-test_cnsa2_passes if {
-	wiz.result == "pass" with input as listener("HTTPS", "ELBSecurityPolicy-TLS13-1-3-CNSA2-INTEROP1-FIPS-PQ-2026-07")
+test_nlb_tls_listener_graded if {
+	wiz.result == "pass" with input as {"Protocol": "TLS", "SslPolicy": "ELBSecurityPolicy-TLS13-1-3-2021-06"}
 }
 
-test_cli_default_fails if {
-	wiz.result == "fail" with input as listener("HTTPS", "ELBSecurityPolicy-2016-08")
+test_mixed_case_protocol_graded if {
+	wiz.result == "fail" with input as {"Protocol": "Https", "SslPolicy": "ELBSecurityPolicy-2016-08"}
 }
 
-test_tls13_non_pq_fails if {
-	wiz.result == "fail" with input as listener("TLS", "ELBSecurityPolicy-TLS13-1-2-Res-2021-06")
+test_missing_protocol_with_policy_graded if {
+	wiz.result == "fail" with input as {"SslPolicy": "ELBSecurityPolicy-2016-08"}
 }
 
-test_fips_non_pq_fails if {
-	wiz.result == "fail" with input as listener("HTTPS", "ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04")
+test_non_string_protocol_graded if {
+	wiz.result == "pass" with input as {"Protocol": 443, "SslPolicy": "ELBSecurityPolicy-TLS13-1-3-2021-06"}
 }
 
-test_rfc9151_fails if {
-	wiz.result == "fail" with input as listener("HTTPS", "ELBSecurityPolicy-TLS13-1-2-RFC9151-INTEROP4-FIPS-2023-07")
-}
-
-# Backend-only policy; a listener cannot select it, so it is not on the allow list.
-test_backend_only_cnsa2_fails if {
-	wiz.result == "fail" with input as listener("HTTPS", "ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP3-FIPS-PQ-2026-07")
-}
-
-test_lookalike_name_fails if {
-	wiz.result == "fail" with input as listener("HTTPS", "elbsecuritypolicy-tls13-1-2-res-pq-2025-09")
-}
-
-test_policy_missing_fails if {
+test_policy_missing if {
 	wiz.result == "fail" with input as {"Protocol": "HTTPS"}
 }
 
 test_http_skips if {
-	wiz.result == "skip" with input as listener("HTTP", null)
+	wiz.result == "skip" with input as {"Protocol": "HTTP", "SslPolicy": null}
 }
 
 test_tcp_skips if {
-	wiz.result == "skip" with input as {"Protocol": "TCP"}
+	wiz.result == "skip" with input as {"protocol": "tcp"}
 }
 
-test_protocol_missing_skips if {
-	wiz.result == "skip" with input as {"SslPolicy": "ELBSecurityPolicy-2016-08"}
+test_empty_listener_skips if {
+	wiz.result == "skip" with input as {}
 }
 
-test_camel_case_passes if {
-	wiz.result == "pass" with input as {"protocol": "HTTPS", "sslPolicy": "ELBSecurityPolicy-TLS13-1-3-PQ-2025-09"}
+test_camel_case if {
+	wiz.result == "pass" with input as {"protocol": "HTTPS", "sslPolicy": "ELBSecurityPolicy-TLS13-1-2-RFC9151-FIPS-2023-07"}
 }
 
 test_null_pascal_falls_back_to_camel if {
@@ -72,7 +65,7 @@ test_null_pascal_falls_back_to_camel if {
 }
 
 test_fail_message_policy if {
-	wiz.currentConfiguration == "Listener security policy ELBSecurityPolicy-2016-08 has no ML-KEM key exchange." with input as listener("HTTPS", "ELBSecurityPolicy-2016-08")
+	wiz.currentConfiguration == "Listener security policy ELBSecurityPolicy-2016-08 has no PQ key exchange and allows classical TLS below CNSA 1.0 (NSA CSA PP-26-4956, section 2)." with input as {"Protocol": "HTTPS", "SslPolicy": "ELBSecurityPolicy-2016-08"}
 }
 
 test_fail_message_missing if {
