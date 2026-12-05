@@ -5,7 +5,7 @@ description: >-
   ML-KEM SSH key exchange. TransferSecurityPolicy-2025-03, TransferSecurityPolicy-FIPS-2025-03 and
   TransferSecurityPolicy-AS2Restricted-2025-07 pass, matched by exact name. There is no interim
   tier: every other policy offers curve25519, nistp256 or DH group exchange. A server with no policy
-  name fails. A missing, empty or unreadable protocol list counts as SFTP, the AWS default; protocol
+  name fails. A missing or empty protocol list counts as SFTP, the AWS default, and an unreadable one fails; protocol
   names are compared without regard to case. A server that also offers FTPS, AS2 (classical TLS)
   or FTP (cleartext) fails even on a PQ policy, because the policies' ML-KEM covers SSH only.
   Fields are read nested under Server or flat on the resource.

@@ -85,7 +85,7 @@ skip, so each graded resource has two rules, and severity carries the tier:
 | Tier | Meaning | Reported by |
 |---|---|---|
 | PASS | Post-quantum or hybrid PQ key exchange, with TLS 1.2 or later | both rules pass |
-| INTERIM | CNSA 1.0 classical: RSA 3072+, P-384/P-521, classical TLS 1.3, TLS 1.2 with CNSA 1.0 suites only | `*-interim` rule fails, MEDIUM |
+| INTERIM | CNSA 1.0 classical: RSA 3072+, P-384/P-521, TLS 1.2 with CNSA 1.0 suites only; also classical TLS 1.3 (not strictly CNSA 1.0: it still offers x25519/P-256 and AES-128) | `*-interim` rule fails, MEDIUM |
 | FAIL | Anything weaker: RSA 2048, P-256, secp256k1, Ed25519, SM2, TLS below 1.2, classical TLS 1.2 outside CNSA 1.0 | base rule fails, HIGH |
 
 PASS is not the same as CNSA 2.0. The AWS hybrid TLS policies offer

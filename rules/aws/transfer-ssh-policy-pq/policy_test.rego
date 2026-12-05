@@ -38,7 +38,7 @@ test_lowercase_protocol_graded if {
 	wiz.result == "fail" with input as {"Protocols": ["sftp"], "SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
 }
 
-test_empty_string_protocol_defaults_to_sftp if {
+test_empty_string_protocol_fails if {
 	wiz.result == "fail" with input as {"Protocols": [""], "SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
 }
 
@@ -46,7 +46,7 @@ test_empty_nested_policy_reads_flat if {
 	wiz.result == "pass" with input as {"Server": {"SecurityPolicyName": ""}, "SecurityPolicyName": "TransferSecurityPolicy-2025-03"}
 }
 
-test_non_list_protocols_default_to_sftp if {
+test_non_list_protocols_fail if {
 	wiz.result == "fail" with input as {"Protocols": 5, "SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
 }
 
@@ -83,5 +83,15 @@ test_fail_message_missing if {
 }
 
 test_fail_message_other_protocols if {
-	wiz.currentConfiguration == "Server also offers FTP, FTPS, which have no ML-KEM key exchange (NSA CSA PP-26-4956, section 2)." with input as {"Protocols": ["SFTP", "ftps", "FTP"], "SecurityPolicyName": "TransferSecurityPolicy-2025-03"}
+	wiz.currentConfiguration == "Server also offers FTP, FTPS; only SFTP gets ML-KEM key exchange (NSA CSA PP-26-4956, section 2)." with input as {"Protocols": ["SFTP", "ftps", "FTP"], "SecurityPolicyName": "TransferSecurityPolicy-2025-03"}
+}
+
+test_unreadable_protocols_fail_on_pq_policy if {
+	every p in [{"Items": ["FTP"]}, [{"Value": "FTP"}], 5, [""]] {
+		wiz.result == "fail" with input as {"Protocols": p, "SecurityPolicyName": "TransferSecurityPolicy-2025-03"}
+	}
+}
+
+test_null_protocols_default_to_sftp if {
+	wiz.result == "pass" with input as {"Protocols": null, "SecurityPolicyName": "TransferSecurityPolicy-2025-03"}
 }

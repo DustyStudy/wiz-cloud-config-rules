@@ -65,3 +65,7 @@ test_unrecognized_spec_fails if {
 		wiz.result == "fail" with input as {"KeyMetadata": {"KeySpec": s}}
 	}
 }
+
+test_empty_key_spec_reads_legacy_field if {
+	wiz.result == "fail" with input as {"KeySpec": "", "CustomerMasterKeySpec": "RSA_2048"}
+}

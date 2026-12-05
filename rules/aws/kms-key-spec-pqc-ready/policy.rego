@@ -23,7 +23,10 @@ fieldd(obj, pascal, camel, d) := v if {
 # Key metadata may be nested (DescribeKey response) or flat on the resource; read both.
 meta := fieldd(input, "KeyMetadata", "keyMetadata", {})
 
-spec_in(obj) := fieldd(obj, "KeySpec", "keySpec", fieldd(obj, "CustomerMasterKeySpec", "customerMasterKeySpec", ""))
+spec_in(obj) := v if {
+	v := fieldd(obj, "KeySpec", "keySpec", "")
+	v != ""
+} else := fieldd(obj, "CustomerMasterKeySpec", "customerMasterKeySpec", "")
 
 raw := spec_in(meta) if {
 	is_object(meta)

@@ -51,7 +51,7 @@ protocol := fieldd(input, "Protocol", "protocol", "")
 
 ssl_policy := fieldd(input, "SslPolicy", "sslPolicy", "")
 
-# Skip only a listener that is known to be plain (HTTP, TCP, UDP, TCP_UDP; Classic ELB SSL is graded), or that shows neither
+# Skip only a listener that is known to be plain (HTTP, TCP, UDP, TCP_UDP). SSL is graded; Classic ELB has no SslPolicy, so it always fails, or that shows neither
 # a protocol nor a policy. A missing protocol with a policy present is still graded.
 out_of_scope if {
 	is_string(protocol)
@@ -80,7 +80,7 @@ result := "skip" if {
 	tier == "fail"
 }
 
-currentConfiguration := sprintf("Listener security policy %v has no PQ key exchange and allows classical TLS below CNSA 1.0 (NSA CSA PP-26-4956, section 2).", [ssl_policy]) if {
+currentConfiguration := sprintf("Listener security policy %v allows TLS below 1.2 or classical TLS outside CNSA 1.0 (NSA CSA PP-26-4956, section 2).", [ssl_policy]) if {
 	result == "fail"
 	ssl_policy != ""
 } else := "Listener has no security policy." if {

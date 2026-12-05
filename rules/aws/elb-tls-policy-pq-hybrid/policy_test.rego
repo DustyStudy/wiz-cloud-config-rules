@@ -69,7 +69,7 @@ test_null_pascal_falls_back_to_camel if {
 }
 
 test_fail_message_policy if {
-	wiz.currentConfiguration == "Listener security policy ELBSecurityPolicy-2016-08 has no PQ key exchange and allows classical TLS below CNSA 1.0 (NSA CSA PP-26-4956, section 2)." with input as {"Protocol": "HTTPS", "SslPolicy": "ELBSecurityPolicy-2016-08"}
+	wiz.currentConfiguration == "Listener security policy ELBSecurityPolicy-2016-08 allows TLS below 1.2 or classical TLS outside CNSA 1.0 (NSA CSA PP-26-4956, section 2)." with input as {"Protocol": "HTTPS", "SslPolicy": "ELBSecurityPolicy-2016-08"}
 }
 
 test_fail_message_missing if {

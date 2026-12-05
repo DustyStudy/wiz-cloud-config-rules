@@ -47,7 +47,16 @@ protocols := {clean(p) | some p in raw_protocols; clean(p) != ""} if {
 
 listed := protocols if count(protocols) > 0
 
-listed := {"SFTP"} if count(protocols) == 0
+# AWS default: only a missing, null or empty list means SFTP. A list with no readable names fails.
+listed := {"SFTP"} if {
+	count(protocols) == 0
+	raw_protocols in {[], ""}
+}
+
+listed := {"an unreadable protocol list"} if {
+	count(protocols) == 0
+	not raw_protocols in {[], ""}
+}
 
 policy := prop("SecurityPolicyName", "securityPolicyName", "")
 
@@ -62,7 +71,7 @@ result := "fail" if {
 	not policy in pq_policies
 }
 
-currentConfiguration := sprintf("Server also offers %v, which have no ML-KEM key exchange (NSA CSA PP-26-4956, section 2).", [concat(", ", sort(other_protocols))]) if {
+currentConfiguration := sprintf("Server also offers %v; only SFTP gets ML-KEM key exchange (NSA CSA PP-26-4956, section 2).", [concat(", ", sort(other_protocols))]) if {
 	count(other_protocols) > 0
 } else := sprintf("SFTP server security policy %v has no ML-KEM key exchange (NSA CSA PP-26-4956, section 2).", [policy]) if {
 	result == "fail"
