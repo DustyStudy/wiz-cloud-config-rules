@@ -1,0 +1,26 @@
+id: apigw-domain-tls-policy-pq
+name: API Gateway custom domain uses a post-quantum TLS security policy
+description: >-
+  Post-quantum readiness check. An API Gateway custom domain name fails when its security policy
+  is not one of the six SecurityPolicy_TLS13_1_2_..._PQ_2025_09 policies, matched by exact name.
+  A domain with no security policy fails, because the default (TLS_1_2) has no post-quantum key
+  exchange. API Gateway offers no PQ policy for edge-optimized domains, so those fail until it
+  does.
+severity: MEDIUM
+target_native_types: [domainName]
+nist_800_53: [SC-8, SC-8(1), SC-13]
+remediation: |
+  Set a PQ security policy on the domain. Enhanced policies also need an endpoint access mode.
+
+  ```hcl
+  resource "aws_api_gateway_domain_name" "this" {
+    domain_name              = "api.example.com"
+    regional_certificate_arn = aws_acm_certificate.this.arn
+    security_policy          = "SecurityPolicy_TLS13_1_2_PQ_2025_09"
+    endpoint_access_mode     = "STRICT"
+
+    endpoint_configuration {
+      types = ["REGIONAL"]
+    }
+  }
+  ```

@@ -1,0 +1,18 @@
+id: acm-cert-key-algorithm-pqc
+name: ACM certificate does not use a classical RSA or EC key
+description: >-
+  Post-quantum readiness check. An ACM certificate fails when its key algorithm is RSA or EC, in
+  either spelling AWS uses (RSA_2048 and EC_prime256v1 in requests, RSA-2048 and EC-prime256v1 in
+  DescribeCertificate). Any other key algorithm passes. The certificate may be nested under
+  Certificate or sit directly on the resource. A certificate with no key algorithm is skipped.
+  ACM offers only RSA and EC keys today, so this rule fails every certificate: use it as an
+  inventory of certificates to replace once ACM issues post-quantum certificates. All RSA and EC
+  sizes are flagged at the same severity.
+severity: MEDIUM
+target_native_types: [certificate]
+nist_800_53: [SC-12, SC-13, SC-17]
+remediation: |
+  Record each certificate in the PQC migration inventory. When ACM supports a post-quantum key
+  algorithm, request a replacement certificate with it and re-point the load balancers,
+  CloudFront distributions and API Gateway domains that use the old one. Until then, use a
+  Wiz exemption with an expiry date for certificates on the plan.

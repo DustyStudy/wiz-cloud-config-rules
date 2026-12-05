@@ -1,0 +1,30 @@
+id: elb-tls-policy-pq-hybrid
+name: ELB TLS listener uses a security policy with ML-KEM key exchange
+description: >-
+  Post-quantum readiness check. An Application Load Balancer HTTPS listener or Network Load
+  Balancer TLS listener fails when its security policy is not one that offers ML-KEM key
+  exchange, or when it has no security policy. The allowed policies are the 13 ELBSecurityPolicy
+  ...-PQ-2025-09 policies (TLS and FIPS) and the two ALB CNSA 2.0 interop policies ...-PQ-2026-07,
+  matched by exact name. Listeners on other protocols, or with no protocol, are skipped.
+severity: MEDIUM
+target_native_types: [listener]
+nist_800_53: [SC-8, SC-8(1), SC-13]
+remediation: |
+  Move the listener to a post-quantum hybrid policy. ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09
+  keeps TLS 1.2 fallback for clients without ML-KEM; use the -FIPS-PQ- variant where FIPS is
+  required.
+
+  ```hcl
+  resource "aws_lb_listener" "https" {
+    load_balancer_arn = aws_lb.this.arn
+    port              = 443
+    protocol          = "HTTPS"
+    ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09"
+    certificate_arn   = aws_acm_certificate.this.arn
+
+    default_action {
+      type             = "forward"
+      target_group_arn = aws_lb_target_group.this.arn
+    }
+  }
+  ```

@@ -1,0 +1,25 @@
+id: kms-key-spec-pqc-ready
+name: KMS key spec is not a classical public-key algorithm
+description: >-
+  Post-quantum readiness check. A KMS key fails when its key spec is a classical public-key spec:
+  any RSA_* or ECC_* spec, or SM2. SYMMETRIC_DEFAULT, HMAC_*, ML_DSA_* and ML_KEM_* keys pass. The
+  key spec is read from KeySpec, or from the older CustomerMasterKeySpec when KeySpec is absent;
+  the metadata may be nested under KeyMetadata or sit directly on the resource. A key with no key
+  spec is skipped. Every RSA and ECC spec is flagged at the same severity, because no public
+  guidance yet says which classical algorithms are weaker than others.
+severity: MEDIUM
+target_native_types: [key]
+nist_800_53: [SC-12, SC-13]
+remediation: |
+  KMS cannot change a key's spec. Create a replacement key with a post-quantum spec (ML_DSA_* for
+  signing, ML_KEM_* for key agreement) or SYMMETRIC_DEFAULT, move callers to it, then schedule the
+  old key for deletion.
+
+  ```hcl
+  resource "aws_kms_key" "signing" {
+    description              = "Post-quantum signing key"
+    customer_master_key_spec = "ML_DSA_65"
+    key_usage                = "SIGN_VERIFY"
+    deletion_window_in_days  = 30
+  }
+  ```

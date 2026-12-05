@@ -63,6 +63,18 @@ flowchart LR
 | [`rds-encrypted-not-public`](rules/aws/rds-encrypted-not-public) | A DB instance has unencrypted storage, no KMS key, or `PubliclyAccessible` not `false` | HIGH | SC-28, SC-28(1), SC-7 |
 | [`ebs-volume-encrypted`](rules/aws/ebs-volume-encrypted) | An EBS volume is not encrypted | HIGH | SC-28, SC-28(1) |
 | [`cloudwatch-log-group-retention-kms`](rules/aws/cloudwatch-log-group-retention-kms) | A log group has no KMS key, or expires logs in under 365 days (never-expire passes) | MEDIUM | AU-9, AU-11 |
+| [`kms-key-spec-pqc-ready`](rules/aws/kms-key-spec-pqc-ready) | PQC: the key spec is `RSA_*`, `ECC_*` or `SM2` | MEDIUM | SC-12, SC-13 |
+| [`acm-cert-key-algorithm-pqc`](rules/aws/acm-cert-key-algorithm-pqc) | PQC: the certificate key is RSA or EC (today, every ACM certificate: an inventory to migrate) | MEDIUM | SC-12, SC-13, SC-17 |
+| [`elb-tls-policy-pq-hybrid`](rules/aws/elb-tls-policy-pq-hybrid) | PQC: an HTTPS or TLS listener's security policy is missing or not one of the 15 `ELBSecurityPolicy-...-PQ-...` policies with ML-KEM key exchange | MEDIUM | SC-8, SC-8(1), SC-13 |
+| [`apigw-domain-tls-policy-pq`](rules/aws/apigw-domain-tls-policy-pq) | PQC: a custom domain's security policy is missing or not one of the six `SecurityPolicy_TLS13_1_2_..._PQ_2025_09` policies (edge-optimized domains have none yet) | MEDIUM | SC-8, SC-8(1), SC-13 |
+| [`transfer-ssh-policy-pq`](rules/aws/transfer-ssh-policy-pq) | PQC: an SFTP server's security policy is missing or has no ML-KEM SSH key exchange (`TransferSecurityPolicy-2025-03`, `-FIPS-2025-03` and `-AS2Restricted-2025-07` pass) | MEDIUM | SC-8, SC-8(1), SC-13 |
+
+The five PQC rules respond to the NSA's December 2026 call to move to
+post-quantum cryptography. No guidance yet says which classical algorithms are
+weaker, so they flag every RSA and ECC use at one severity (MEDIUM). Their
+policy allow lists come from the AWS documentation as of 2026-12-05; check the
+lists in each `policy.rego` when AWS adds policies. CloudFront has no rule:
+its documentation names no viewer security policy with ML-KEM key exchange.
 
 The control mappings show which 800-53 controls a rule provides evidence for.
 A rule is partial evidence for a control, not a full implementation of it.
@@ -187,6 +199,11 @@ Evidence and the review findings fixed in this release are in
   GitHub Enterprise Cloud issuer under it (`.../<enterprise>`). A GitHub
   Enterprise Server issuer on its own host is not recognised, so such a role
   is skipped.
+- The PQC rules match policy names exactly. A new AWS PQ policy fails until
+  it is added to the rule's allow list.
+- The `target_native_types` of the PQC rules (`certificate`, `listener`,
+  `domainName`, `server`) are not yet checked against a Wiz tenant; use
+  `native_type_overrides` if a name differs.
 - Rules use common OPA built-ins (`json.unmarshal`, `urlquery.decode`,
   `object.get`, `array.concat`, `glob.match` and string functions). The Wiz runtime's
   built-in support is confirmed in step 2.

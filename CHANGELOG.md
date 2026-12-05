@@ -6,6 +6,24 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Post-quantum (PQC) readiness rules, read-only, flagging every classical
+  public-key use at one severity (MEDIUM):
+  - `kms-key-spec-pqc-ready`: KMS keys with an `RSA_*`, `ECC_*` or `SM2` key
+    spec fail (SC-12, SC-13).
+  - `acm-cert-key-algorithm-pqc`: ACM certificates with RSA or EC keys fail;
+    today that is every certificate (SC-12, SC-13, SC-17).
+  - `elb-tls-policy-pq-hybrid`: ALB HTTPS and NLB TLS listeners fail unless
+    their security policy offers ML-KEM key exchange (SC-8, SC-8(1), SC-13).
+  - `apigw-domain-tls-policy-pq`: API Gateway custom domains fail unless
+    their security policy is a `..._PQ_2025_09` policy (SC-8, SC-8(1), SC-13).
+  - `transfer-ssh-policy-pq`: Transfer Family SFTP servers fail unless their
+    security policy has ML-KEM SSH key exchange (SC-8, SC-8(1), SC-13).
+- Policy allow lists were confirmed in the AWS documentation on 2026-12-05.
+  CloudFront was not added: its documentation names no viewer policy with
+  ML-KEM key exchange.
+
 ## [0.3.1] - 2026-12-04
 
 ### Fixed
