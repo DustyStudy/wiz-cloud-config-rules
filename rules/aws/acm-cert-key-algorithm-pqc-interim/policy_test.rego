@@ -46,6 +46,10 @@ test_non_string_algorithm if {
 	wiz.result == "pass" with input as {"Certificate": {"KeyAlgorithm": 2048}}
 }
 
+test_padded_algorithm_graded if {
+	wiz.result == "pass" with input as {"KeyAlgorithm": " RSA-2048"}
+}
+
 test_fail_message if {
 	wiz.currentConfiguration == "Certificate key algorithm EC-secp384r1 is CNSA 1.0 classical: interim only, not post-quantum (NSA CSA PP-26-4956)." with input as {"KeyAlgorithm": "EC-secp384r1"}
 }

@@ -30,7 +30,7 @@ raw := spec_in(meta) if {
 	spec_in(meta) != ""
 } else := spec_in(input)
 
-spec := upper(raw) if is_string(raw)
+spec := trim_space(upper(raw)) if is_string(raw)
 
 # CNSA 1.0 classical: RSA 3072+ and P-384/P-521. Interim until a post-quantum replacement.
 cnsa1_specs := {"RSA_3072", "RSA_4096", "ECC_NIST_P384", "ECC_NIST_P521"}

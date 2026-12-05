@@ -31,7 +31,7 @@ algorithm := alg_in(cert) if {
 } else := alg_in(input)
 
 # RequestCertificate spells RSA_2048 / EC_prime256v1; DescribeCertificate returns RSA-2048 / EC-prime256v1.
-normalized := upper(replace(algorithm, "-", "_")) if is_string(algorithm)
+normalized := trim_space(upper(replace(algorithm, "-", "_"))) if is_string(algorithm)
 
 cnsa1_algorithms := {"RSA_3072", "RSA_4096", "EC_SECP384R1", "EC_SECP521R1"}
 

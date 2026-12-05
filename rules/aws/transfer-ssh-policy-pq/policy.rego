@@ -31,16 +31,18 @@ server := fieldd(input, "Server", "server", {})
 
 prop(pascal, camel, d) := fieldd(server, pascal, camel, d) if {
 	is_object(server)
-	fieldd(server, pascal, camel, null) != null
+	not fieldd(server, pascal, camel, null) in {null, ""}
 } else := fieldd(input, pascal, camel, d)
 
 raw_protocols := prop("Protocols", "protocols", [])
 
 # AWS defaults Protocols to SFTP when none are given; a lone string counts as one protocol.
-protocols := {upper(p) | some p in raw_protocols; is_string(p)} if {
+clean(p) := trim_space(upper(p)) if is_string(p)
+
+protocols := {clean(p) | some p in raw_protocols; clean(p) != ""} if {
 	is_array(raw_protocols)
-} else := {upper(raw_protocols)} if {
-	is_string(raw_protocols)
+} else := {clean(raw_protocols)} if {
+	clean(raw_protocols) != ""
 } else := set()
 
 listed := protocols if count(protocols) > 0

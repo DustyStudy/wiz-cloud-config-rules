@@ -56,7 +56,7 @@ ssl_policy := fieldd(input, "SslPolicy", "sslPolicy", "")
 out_of_scope if {
 	is_string(protocol)
 	protocol != ""
-	not upper(protocol) in {"HTTPS", "TLS"}
+	not trim_space(upper(protocol)) in {"HTTPS", "TLS"}
 }
 
 out_of_scope if {

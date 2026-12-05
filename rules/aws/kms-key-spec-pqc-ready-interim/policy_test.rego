@@ -52,6 +52,10 @@ test_non_string_spec if {
 	wiz.result == "pass" with input as {"KeyMetadata": {"KeySpec": 5}}
 }
 
+test_padded_spec_graded if {
+	wiz.result == "pass" with input as {"KeySpec": " RSA_2048"}
+}
+
 test_fail_message if {
 	wiz.currentConfiguration == "Key spec RSA_3072 is CNSA 1.0 classical: interim only, not post-quantum (NSA CSA PP-26-4956)." with input as {"KeySpec": "RSA_3072"}
 }

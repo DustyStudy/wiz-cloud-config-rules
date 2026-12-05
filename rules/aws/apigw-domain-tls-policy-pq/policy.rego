@@ -46,11 +46,13 @@ found contains p if {
 	p != ""
 }
 
-found contains p if {
-	some c in configs
+# A configuration with no policy gets the TLS_1_2 default, so it cannot hide behind a PQ one.
+config_policy(c) := p if {
 	p := fieldd(c, "SecurityPolicy", "securityPolicy", "")
 	p != ""
-}
+} else := "TLS_1_2"
+
+found contains config_policy(c) if some c in configs
 
 policies := found if count(found) > 0
 
@@ -70,7 +72,7 @@ default result := "pass"
 
 result := "fail" if tier == "fail"
 
-currentConfiguration := sprintf("Security policy %v has no PQ key exchange and allows TLS 1.2 suites outside CNSA 1.0 (NSA CSA PP-26-4956, section 2).", [concat(", ", sort(failing))]) if {
+currentConfiguration := sprintf("Security policy %v has no PQ key exchange and allows TLS 1.2 suites outside CNSA 1.0 (NSA CSA PP-26-4956, section 2).", [concat(", ", sort([sprintf("%v", [p]) | some p in failing]))]) if {
 	result == "fail"
 	count(found) > 0
 } else := "No security policy is reported, so the TLS_1_2 default is assumed." if {

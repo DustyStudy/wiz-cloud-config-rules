@@ -38,6 +38,14 @@ test_lowercase_protocol_graded if {
 	wiz.result == "fail" with input as {"Protocols": ["sftp"], "SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
 }
 
+test_empty_string_protocol_defaults_to_sftp if {
+	wiz.result == "fail" with input as {"Protocols": [""], "SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
+}
+
+test_empty_nested_policy_reads_flat if {
+	wiz.result == "pass" with input as {"Server": {"SecurityPolicyName": ""}, "SecurityPolicyName": "TransferSecurityPolicy-2025-03"}
+}
+
 test_non_list_protocols_default_to_sftp if {
 	wiz.result == "fail" with input as {"Protocols": 5, "SecurityPolicyName": "TransferSecurityPolicy-2024-01"}
 }

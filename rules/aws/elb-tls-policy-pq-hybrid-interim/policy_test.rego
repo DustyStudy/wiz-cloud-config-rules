@@ -44,6 +44,10 @@ test_policy_missing if {
 	wiz.result == "pass" with input as {"Protocol": "HTTPS"}
 }
 
+test_padded_protocol_graded if {
+	wiz.result == "pass" with input as {"Protocol": "TLS ", "SslPolicy": "ELBSecurityPolicy-2016-08"}
+}
+
 test_http_skips if {
 	wiz.result == "skip" with input as {"Protocol": "HTTP", "SslPolicy": null}
 }

@@ -40,6 +40,14 @@ test_v2_configuration_graded if {
 	wiz.result == "pass" with input as {"DomainNameConfigurations": [{"SecurityPolicy": "TLS_1_2"}]}
 }
 
+test_v2_empty_configuration_gets_default if {
+	wiz.result == "pass" with input as {"DomainNameConfigurations": [{}, {"SecurityPolicy": "SecurityPolicy_TLS13_1_2_PQ_2025_09"}]}
+}
+
+test_non_string_policy if {
+	wiz.result == "pass" with input as {"SecurityPolicy": 42}
+}
+
 test_v2_all_pq_passes if {
 	wiz.result == "pass" with input as {"domainNameConfigurations": [{"securityPolicy": "SecurityPolicy_TLS13_1_2_PQ_2025_09"}]}
 }

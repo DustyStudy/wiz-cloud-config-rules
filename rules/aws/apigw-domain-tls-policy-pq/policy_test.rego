@@ -40,6 +40,14 @@ test_v2_configuration_graded if {
 	wiz.result == "fail" with input as {"DomainNameConfigurations": [{"SecurityPolicy": "TLS_1_2"}]}
 }
 
+test_v2_empty_configuration_gets_default if {
+	wiz.result == "fail" with input as {"DomainNameConfigurations": [{}, {"SecurityPolicy": "SecurityPolicy_TLS13_1_2_PQ_2025_09"}]}
+}
+
+test_non_string_policy if {
+	wiz.result == "fail" with input as {"SecurityPolicy": 42}
+}
+
 test_v2_all_pq_passes if {
 	wiz.result == "pass" with input as {"domainNameConfigurations": [{"securityPolicy": "SecurityPolicy_TLS13_1_2_PQ_2025_09"}]}
 }
@@ -58,4 +66,8 @@ test_fail_message_policy if {
 
 test_fail_message_missing if {
 	wiz.currentConfiguration == "No security policy is reported, so the TLS_1_2 default is assumed." with input as {}
+}
+
+test_fail_message_non_string if {
+	wiz.currentConfiguration == "Security policy 42 has no PQ key exchange and allows TLS 1.2 suites outside CNSA 1.0 (NSA CSA PP-26-4956, section 2)." with input as {"SecurityPolicy": 42}
 }

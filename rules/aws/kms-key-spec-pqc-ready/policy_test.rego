@@ -52,6 +52,10 @@ test_non_string_spec if {
 	wiz.result == "fail" with input as {"KeyMetadata": {"KeySpec": 5}}
 }
 
+test_padded_spec_graded if {
+	wiz.result == "fail" with input as {"KeySpec": " RSA_2048"}
+}
+
 test_fail_message if {
 	wiz.currentConfiguration == "Key spec RSA_2048 is not approved in CNSA 1.0 or CNSA 2.0 (NSA CSA PP-26-4956, section 1)." with input as {"KeySpec": "RSA_2048"}
 }
