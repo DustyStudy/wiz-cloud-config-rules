@@ -134,15 +134,16 @@ class SandboxTest(unittest.TestCase):
 
     def test_human_policies_score_full_marks_in_the_sandbox(self):
         results = dr.evaluate(ALL, MODEL, stub(human))
-        self.assertEqual(len(results), 13)
+        self.assertEqual(len(results), len(ALL))
         for r in results:
             self.assertEqual((r.error, r.problem, r.clean, r.missed), ("", "", True, 0), r.rule)
             self.assertEqual(r.passed, set(r.plan), r.rule)
             self.assertEqual(r.usage, (100, 10))
         with redirect_stdout(io.StringIO()) as out:
             dr.report(results, MODEL)
-        self.assertIn("rules with all behavior tests passing: 13/13", out.getvalue())
-        self.assertIn("1300 input + 130 output tokens", out.getvalue())
+        n = len(ALL)
+        self.assertIn(f"rules with all behavior tests passing: {n}/{n}", out.getvalue())
+        self.assertIn(f"{100 * n} input + {10 * n} output tokens", out.getvalue())
 
     def test_blocked_builtins_and_schema_refs_score_zero(self):
         secret = Path(self.tmp.name, "secret.json")
