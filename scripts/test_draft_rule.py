@@ -145,15 +145,15 @@ class SandboxTest(unittest.TestCase):
         self.assertIn("1300 input + 130 output tokens", out.getvalue())
 
     def test_blocked_builtins_and_schema_refs_score_zero(self):
-        secret = Path(self.tmp.name, "secret.json")
-        secret.write_text('{"type": "string"}', encoding="utf-8")
+        local_schema = Path(self.tmp.name, "local-schema.json")
+        local_schema.write_text('{"type": "string"}', encoding="utf-8")
         schema = '\n# METADATA\n# schemas:\n#   - input: {"$ref": "%s"}\nleak if input.a.b == 1\n'
         hostile = {
             "http.send": '\nx := http.send({"method": "get", "url": "http://127.0.0.1:9/"})\n',
             "opa.runtime": "\nx := opa.runtime()\n",
             "time.now_ns": "\nx := time.now_ns()\n",
             "print": '\nx if print("hi")\n',
-            "local schema": schema % secret.as_uri(),
+            "local schema": schema % local_schema.as_uri(),
             "remote schema": schema % "http://127.0.0.1:9/schema.json",
             "data": "\nx := data.wiz_test\n",
             "import": "\nimport data.wiz_test\n",
