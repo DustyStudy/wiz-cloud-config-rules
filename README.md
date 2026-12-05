@@ -72,6 +72,7 @@ flowchart LR
 | [`apigw-domain-tls-policy-pq`](rules/aws/apigw-domain-tls-policy-pq) | PQC FAIL tier: a custom domain's policy is missing or allows classical TLS 1.2 (`TLS_1_0`, `TLS_1_2`, ...) | HIGH | SC-8, SC-8(1), SC-13 |
 | [`apigw-domain-tls-policy-pq-interim`](rules/aws/apigw-domain-tls-policy-pq-interim) | PQC interim tier: the domain policy is classical TLS 1.3 only | MEDIUM | SC-8, SC-8(1), SC-13 |
 | [`transfer-ssh-policy-pq`](rules/aws/transfer-ssh-policy-pq) | PQC: an SFTP server's policy is missing or has no ML-KEM SSH key exchange (no interim tier) | HIGH | SC-8, SC-8(1), SC-13 |
+| [`cloudfront-viewer-tls-policy-pq`](rules/aws/cloudfront-viewer-tls-policy-pq) | PQC: a distribution uses the default certificate or a viewer policy that allows TLS below 1.2 (every policy offers hybrid PQ on TLS 1.3; no interim tier) | HIGH | SC-8, SC-8(1), SC-13 |
 
 ### Post-quantum (PQC) readiness rules
 
@@ -99,8 +100,9 @@ section 2 rules out TLS below 1.2.
 The policy lists come from the AWS documentation as of 2026-12-05. Their
 shared copy is [docs/pqc-allow-list.yaml](docs/pqc-allow-list.yaml), which the
 Prowler checks in `prowler-aws-template` also use; `check-rules.sh` fails if it
-and the rules disagree. CloudFront has no rule: its documentation names no
-viewer security policy with ML-KEM key exchange.
+and the rules disagree. CloudFront offers `X25519MLKEM768` and
+`SecP256r1MLKEM768` on TLS 1.3 under every viewer policy, so its rule grades
+only the TLS minimum.
 
 The control mappings show which 800-53 controls a rule provides evidence for.
 A rule is partial evidence for a control, not a full implementation of it.
@@ -231,7 +233,7 @@ Evidence and the review findings fixed in this release are in
   itself does not name AWS policies. Interim TLS 1.3 policies still offer
   P-256 groups; they are graded interim because section 2 accepts TLS 1.3.
 - The `target_native_types` of the PQC rules (`certificate`, `listener`,
-  `domainName`, `server`) are not yet checked against a Wiz tenant; use
+  `domainName`, `server`, `distribution`) are not yet checked against a Wiz tenant; use
   `native_type_overrides` if a name differs.
 - Rules use common OPA built-ins (`json.unmarshal`, `urlquery.decode`,
   `object.get`, `array.concat`, `glob.match` and string functions). The Wiz runtime's

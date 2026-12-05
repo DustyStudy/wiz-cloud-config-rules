@@ -22,10 +22,11 @@ uses [Semantic Versioning](https://semver.org/).
     SC-13).
   - `transfer-ssh-policy-pq`: Transfer Family SFTP server policies; no interim
     tier (SC-8, SC-8(1), SC-13).
+  - `cloudfront-viewer-tls-policy-pq`: CloudFront viewer policies and the
+    default certificate; no interim tier (SC-8, SC-8(1), SC-13).
 - `docs/pqc-allow-list.yaml`: the shared copy of the PQC policy lists, taken
   from the AWS documentation on 2026-12-05. `check-rules.sh` fails when it and
-  the rules disagree. CloudFront was not added: its documentation names no
-  viewer policy with ML-KEM key exchange.
+  the rules disagree.
 
 ## [0.3.1] - 2026-12-04
 

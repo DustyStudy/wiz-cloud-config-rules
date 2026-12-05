@@ -56,5 +56,6 @@ elb-listener-policy interim cnsa1_policies elb-tls-policy-pq-hybrid elb-tls-poli
 apigw-domain-policy pass pq_policies apigw-domain-tls-policy-pq apigw-domain-tls-policy-pq-interim
 apigw-domain-policy interim cnsa1_policies apigw-domain-tls-policy-pq apigw-domain-tls-policy-pq-interim
 transfer-ssh-policy pass pq_policies transfer-ssh-policy-pq
+cloudfront-viewer-policy pass pq_policies cloudfront-viewer-tls-policy-pq
 MAP
 exit "${status}"

@@ -77,4 +77,12 @@ tls-key-exchange-group:  # no rule here; for live-traffic checks (CloudTrail tls
   interim: [secp384r1, secp521r1, ffdhe3072, ffdhe4096, ffdhe6144, ffdhe8192]  # no AWS policy offers ffdhe
   fail: [x25519, secp256r1, prime256v1]  # and anything weaker
 
-# Not covered: CloudFront. Its documentation names no viewer security policy with ML-KEM key exchange.
+cloudfront-viewer-policy:  # rule: cloudfront-viewer-tls-policy-pq (no interim tier)
+  # Every policy offers X25519MLKEM768 and SecP256r1MLKEM768 on TLS 1.3, so the TLS minimum decides.
+  # The default *.cloudfront.net certificate always uses TLSv1 and fails.
+  pass:
+    - TLSv1.2_2018
+    - TLSv1.2_2019
+    - TLSv1.2_2021
+    - TLSv1.2_2025
+    - TLSv1.3_2025
