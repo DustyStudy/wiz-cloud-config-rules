@@ -51,6 +51,9 @@ while read -r section tier name rules; do
     fi
   done
 done <<'MAP'
+kms-key-spec pass pass_specs kms-key-spec-pqc-ready kms-key-spec-pqc-ready-interim
+kms-key-spec interim cnsa1_specs kms-key-spec-pqc-ready kms-key-spec-pqc-ready-interim
+acm-key-algorithm interim cnsa1_algorithms acm-cert-key-algorithm-pqc acm-cert-key-algorithm-pqc-interim
 elb-listener-policy pass pq_policies elb-tls-policy-pq-hybrid elb-tls-policy-pq-hybrid-interim
 elb-listener-policy interim cnsa1_policies elb-tls-policy-pq-hybrid elb-tls-policy-pq-hybrid-interim
 apigw-domain-policy pass pq_policies apigw-domain-tls-policy-pq apigw-domain-tls-policy-pq-interim

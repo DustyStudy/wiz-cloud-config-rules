@@ -18,7 +18,7 @@ test_below_cnsa1_algorithms if {
 	}
 }
 
-test_non_classical_passes if {
+test_unrecognized_algorithm_left_to_base_rule if {
 	wiz.result == "pass" with input as {"Certificate": {"KeyAlgorithm": "ML_DSA_87"}}
 }
 

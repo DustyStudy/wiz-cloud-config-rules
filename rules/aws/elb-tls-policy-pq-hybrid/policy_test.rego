@@ -75,3 +75,7 @@ test_fail_message_policy if {
 test_fail_message_missing if {
 	wiz.currentConfiguration == "Listener has no security policy." with input as {"Protocol": "TLS"}
 }
+
+test_classic_ssl_listener_graded if {
+	wiz.result == "fail" with input as {"Protocol": "SSL", "SslPolicy": "ELBSecurityPolicy-2016-08"}
+}

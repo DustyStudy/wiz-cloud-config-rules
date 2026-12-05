@@ -2,8 +2,8 @@ id: kms-key-spec-pqc-ready
 name: KMS key spec is at least CNSA 1.0
 description: >-
   PQC readiness, FAIL tier. A KMS key fails when its key spec is below CNSA 1.0: RSA_2048,
-  ECC_NIST_P256, ECC_SECG_P256K1, ECC_NIST_EDWARDS25519, SM2 or any other RSA_* or ECC_* spec.
-  ML_DSA_*, ML_KEM_*, SYMMETRIC_DEFAULT and HMAC_* pass; ML_DSA_44/65 and ML_KEM_512/768 are
+  ECC_NIST_P256, ECC_SECG_P256K1, ECC_NIST_EDWARDS25519, SM2 or any spec it does not recognize.
+  ML_DSA_44/65/87, ML_KEM_512/768/1024, SYMMETRIC_DEFAULT and HMAC_224/256/384/512 pass; ML_DSA_44/65 and ML_KEM_512/768 are
   commercial PQ, not CNSA 2.0. CNSA 1.0 specs (RSA_3072, RSA_4096, ECC_NIST_P384, ECC_NIST_P521)
   pass here. The key spec is read from KeySpec, or the older CustomerMasterKeySpec, nested under
   KeyMetadata or flat on the resource, compared without regard to case. A key with no key spec is

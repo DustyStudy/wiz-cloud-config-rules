@@ -51,12 +51,12 @@ protocol := fieldd(input, "Protocol", "protocol", "")
 
 ssl_policy := fieldd(input, "SslPolicy", "sslPolicy", "")
 
-# Skip only a listener that is known to be plain (HTTP, TCP, UDP, TCP_UDP), or that shows neither
+# Skip only a listener that is known to be plain (HTTP, TCP, UDP, TCP_UDP; Classic ELB SSL is graded), or that shows neither
 # a protocol nor a policy. A missing protocol with a policy present is still graded.
 out_of_scope if {
 	is_string(protocol)
 	protocol != ""
-	not trim_space(upper(protocol)) in {"HTTPS", "TLS"}
+	not trim_space(upper(protocol)) in {"HTTPS", "TLS", "SSL"}
 }
 
 out_of_scope if {

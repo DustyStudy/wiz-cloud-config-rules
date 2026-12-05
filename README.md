@@ -98,6 +98,16 @@ no ML-KEM, so it passes but is not CNSA 2.0). Likewise `ML_DSA_44`/`ML_DSA_65` a
 (`...-TLS13-1-0-PQ-2025-09`, `...-TLS13-1-0-FIPS-PQ-2025-09`) fail, because
 section 2 rules out TLS below 1.2.
 
+`TLS13-1-2-*-PQ` policies (ELB and API Gateway) pass although a TLS 1.2 client
+falls back to classical key exchange, which is weaker than CNSA 1.0 on the
+`Ext1`/`Ext2` variants. They pass because they offer hybrid PQ to every TLS 1.3
+client, the tier the advisory asks for first; prowler-pqc grades them the same
+way. For a strict reading, also require the `-interim` rule's CNSA 1.0 set or
+move to a `TLS13-1-3-*-PQ` policy. KMS and ACM values that a rule does not
+recognize fail. API Gateway edge-optimized domains grade as interim because the
+API Gateway docs list no PQ edge policy, even though the CloudFront
+distribution behind them may negotiate hybrid groups.
+
 The policy lists come from the AWS documentation as of 2026-12-05. Their
 shared copy is [docs/pqc-allow-list.yaml](docs/pqc-allow-list.yaml), which the
 Prowler checks in `prowler-aws-template` also use; `check-rules.sh` fails if it

@@ -33,11 +33,12 @@ algorithm := alg_in(cert) if {
 # RequestCertificate spells RSA_2048 / EC_prime256v1; DescribeCertificate returns RSA-2048 / EC-prime256v1.
 normalized := trim_space(upper(replace(algorithm, "-", "_"))) if is_string(algorithm)
 
-cnsa1_algorithms := {"RSA_3072", "RSA_4096", "EC_SECP384R1", "EC_SECP521R1"}
-
-classical if {
-	some prefix in {"RSA_", "EC_"}
-	startswith(normalized, prefix)
+# ACM has no post-quantum key algorithm, so anything outside CNSA 1.0 fails, including unknown values.
+cnsa1_algorithms := {
+	"RSA_3072",
+	"RSA_4096",
+	"EC_SECP384R1",
+	"EC_SECP521R1",
 }
 
 tier := "skip" if {
@@ -46,9 +47,7 @@ tier := "skip" if {
 	not is_string(algorithm)
 } else := "interim" if {
 	normalized in cnsa1_algorithms
-} else := "fail" if {
-	classical
-} else := "pass"
+} else := "fail"
 
 default result := "pass"
 

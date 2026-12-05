@@ -2,7 +2,7 @@ id: acm-cert-key-algorithm-pqc
 name: ACM certificate key is at least CNSA 1.0
 description: >-
   PQC readiness, FAIL tier. An ACM certificate fails when its key is below CNSA 1.0: RSA_1024,
-  RSA_2048, EC_prime256v1 or any other RSA or EC size. RSA 3072/4096 and EC secp384r1/secp521r1 pass
+  RSA_2048, EC_prime256v1 or any other value, recognized or not. RSA 3072/4096 and EC secp384r1/secp521r1 pass
   here. The key algorithm is read nested under Certificate or flat on the resource, in either AWS
   spelling (RSA_2048 or RSA-2048), compared without regard to case. A certificate with no key
   algorithm is skipped; one that is not a string fails. Tiers follow NSA CSA PP-26-4956 (Immediate

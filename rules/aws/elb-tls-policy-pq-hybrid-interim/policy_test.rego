@@ -71,3 +71,7 @@ test_null_pascal_falls_back_to_camel if {
 test_fail_message if {
 	wiz.currentConfiguration == "Listener security policy ELBSecurityPolicy-TLS13-1-3-2021-06 is CNSA 1.0 classical: interim only, no PQ key exchange (NSA CSA PP-26-4956, section 2)." with input as {"Protocol": "TLS", "SslPolicy": "ELBSecurityPolicy-TLS13-1-3-2021-06"}
 }
+
+test_classic_ssl_listener_graded if {
+	wiz.result == "fail" with input as {"Protocol": "SSL", "SslPolicy": "ELBSecurityPolicy-TLS13-1-3-2021-06"}
+}

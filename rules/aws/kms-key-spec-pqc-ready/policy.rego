@@ -33,14 +33,27 @@ raw := spec_in(meta) if {
 spec := trim_space(upper(raw)) if is_string(raw)
 
 # CNSA 1.0 classical: RSA 3072+ and P-384/P-521. Interim until a post-quantum replacement.
-cnsa1_specs := {"RSA_3072", "RSA_4096", "ECC_NIST_P384", "ECC_NIST_P521"}
-
-classical if {
-	some prefix in {"RSA_", "ECC_"}
-	startswith(spec, prefix)
+cnsa1_specs := {
+	"RSA_3072",
+	"RSA_4096",
+	"ECC_NIST_P384",
+	"ECC_NIST_P521",
 }
 
-classical if spec == "SM2"
+# Post-quantum, symmetric and HMAC specs. Anything not listed fails, so an unknown spec never passes.
+pass_specs := {
+	"SYMMETRIC_DEFAULT",
+	"HMAC_224",
+	"HMAC_256",
+	"HMAC_384",
+	"HMAC_512",
+	"ML_DSA_44",
+	"ML_DSA_65",
+	"ML_DSA_87",
+	"ML_KEM_512",
+	"ML_KEM_768",
+	"ML_KEM_1024",
+}
 
 tier := "skip" if {
 	raw == ""
@@ -48,9 +61,9 @@ tier := "skip" if {
 	not is_string(raw)
 } else := "interim" if {
 	spec in cnsa1_specs
-} else := "fail" if {
-	classical
-} else := "pass"
+} else := "pass" if {
+	spec in pass_specs
+} else := "fail"
 
 default result := "pass"
 
