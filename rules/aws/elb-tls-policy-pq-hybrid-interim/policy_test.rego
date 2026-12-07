@@ -103,3 +103,8 @@ test_classic_with_cnsa1_name_still_not_interim if {
 test_classic_no_protocol_not_skipped if {
 	wiz.result == "pass" with input as {"Listener": {}, "PolicyNames": ["x"]}
 }
+
+# A merged object whose top-level protocol says HTTP must not hide the Classic HTTPS listener.
+test_classic_nested_protocol_wins if {
+	wiz.result != "skip" with input as {"Protocol": "HTTP", "Listener": {"Protocol": "HTTPS"}, "PolicyNames": ["ELBSecurityPolicy-2016-08"]}
+}

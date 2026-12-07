@@ -21,6 +21,8 @@ provider "aws" {
   region            = var.region
   profile           = var.profile
   use_fips_endpoint = true
+  # Enforced on every operation, including -target runs that skip terraform_data.account_guard.
+  allowed_account_ids = [var.expected_account_id]
 
   default_tags {
     tags = {

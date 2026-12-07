@@ -50,7 +50,13 @@ cnsa1_policies := {
 # Classic ELB ListenerDescriptions items nest the protocol in Listener and carry PolicyNames, not SslPolicy.
 nested := fieldd(input, "Listener", "listener", {})
 
+# A Classic listener's own protocol is the nested one; prefer it so a merged top-level value cannot hide it.
 protocol := p if {
+	classic
+	is_object(nested)
+	p := fieldd(nested, "Protocol", "protocol", "")
+	p != ""
+} else := p if {
 	p := fieldd(input, "Protocol", "protocol", "")
 	p != ""
 } else := p if {

@@ -110,3 +110,8 @@ test_classic_fail_message if {
 test_classic_no_protocol_fails if {
 	wiz.result == "fail" with input as {"Listener": {}, "PolicyNames": ["x"]}
 }
+
+# A merged object whose top-level protocol says HTTP must not hide the Classic HTTPS listener.
+test_classic_nested_protocol_wins if {
+	wiz.result == "fail" with input as {"Protocol": "HTTP", "Listener": {"Protocol": "HTTPS"}, "PolicyNames": ["ELBSecurityPolicy-2016-08"]}
+}

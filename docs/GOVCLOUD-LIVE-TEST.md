@@ -20,7 +20,7 @@ Four accounts (management, log archive, security, dev), `us-gov-west-1` and `us-
 |---|---|---|
 | 6 S3 buckets (state, logs, access-log sinks) | the five `s3-*` rules | GovCloud bucket policies with `arn:aws-us-gov` ARNs, either resource order, parse and pass the TLS rule. CMK ARNs in `aws-us-gov` pass the encryption rule; the 3 access-log sinks skip it. Those 3 sinks fail `s3-server-access-logging` by design (now in its `rule.yaml`) |
 | 33 KMS keys (24 pending deletion, 4 AWS managed) | `kms-cmk-rotation`, `kms-key-spec-pqc-ready(-interim)` | An `ECC_NIST_P256` signing key fails the PQC rule; asymmetric and AWS managed keys skip rotation |
-| The organization trail, seen 8 times (home trail plus 7 shadow copies) | `cloudtrail-integrity` | Same result in every account and Region; fix a failure once, on the home trail |
+| The organization trail; `describe-trails --include-shadow-trails` returns it in all 8 account and Region pairs (home trail plus 7 shadow copies). `live_eval.py` leaves shadow copies out | `cloudtrail-integrity` | Same result in every account and Region; fix a failure once, on the home trail |
 | 2 log groups | `cloudwatch-log-group-retention-kms` | Both fail (7 and 30 days; one without KMS), correctly |
 | 54 IAM roles, 2 trusting GitHub OIDC | `iam-github-oidc-trust-pinned` | Both pass with GitHub's immutable-ID subject `repo:OWNER@ID/REPO@ID:...`; tests now pin that form |
 | 8 default security groups | `sg-no-public-management-ports` | Self-referencing `-1` ingress with no CIDR passes, as designed |
@@ -91,7 +91,7 @@ graded in both shapes, with the same result.
 | `sg-no-public-management-ports` | Fail message said "open to the internet" for a private range wider than /8 | Message names the internet or a range wider than /8 or /7 |
 | `cloudtrail-integrity` | Expected configuration said "customer managed key"; the rule checks any KMS key | Text says what is checked |
 
-Gate after the fixes: `./scripts/check-rules.sh` passes, 431 tests across 23 rules.
+Gate after the fixes: `./scripts/check-rules.sh` passes, 433 tests across 23 rules.
 
 ## Still open
 

@@ -23,7 +23,7 @@ the included Terraform module.
   scope is skipped. Policy documents are parsed whether Wiz hands them over as an
   object, a JSON string or a URL-encoded string. No rule hard-codes the
   `arn:aws:` partition, so the same rules work in GovCloud.
-- **Result:** 431 `opa test` cases across 23 rules, each policy at 92% line
+- **Result:** 433 `opa test` cases across 23 rules, each policy at 92% line
   coverage or higher (96% counting the test files, as `opa test` reports it),
   checked in OPA v1 and v0-compatible modes. Run against real configurations
   in an AWS GovCloud (US) test organization, every result matched the
@@ -206,9 +206,11 @@ Evidence and the review findings fixed in this release are in
 - `scripts/live_eval.py` captured S3 buckets, KMS keys, the organization
   trail, log groups, IAM roles, security groups, EBS volumes, ACM
   certificates and API Gateway domains from four GovCloud accounts and
-  graded each with OPA. It found that a Classic ELB listener in its real API
-  shape was skipped instead of failed; that is fixed, along with two
-  misleading fail messages.
+  graded each with OPA. Building ELB inputs from the real
+  `describe-load-balancers` response shape showed that a Classic ELB
+  listener was skipped instead of failed (the organization had no load
+  balancer to capture); that is fixed, along with two misleading fail
+  messages.
 - GovCloud offers `ML_DSA_44` and `ML_DSA_87` KMS keys, and every ELB policy
   on the PQ and CNSA 1.0 lists. A REST regional API Gateway domain there
   refused `SecurityPolicy_TLS13_1_2_PQ_2025_09` and accepted its FIPS
