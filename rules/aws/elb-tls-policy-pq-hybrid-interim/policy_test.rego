@@ -75,3 +75,31 @@ test_fail_message if {
 test_classic_ssl_listener_graded if {
 	wiz.result == "fail" with input as {"Protocol": "SSL", "SslPolicy": "ELBSecurityPolicy-TLS13-1-3-2021-06"}
 }
+
+# Classic ELB: the real elb describe-load-balancers ListenerDescriptions[] item shape. Classic
+# HTTPS/SSL is in the fail tier (reported by elb-tls-policy-pq-hybrid), so it passes here.
+classic(proto) := {"Listener": {"Protocol": proto, "LoadBalancerPort": 443, "InstanceProtocol": "HTTP", "InstancePort": 80, "SSLCertificateId": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/abc"}, "PolicyNames": ["ELBSecurityPolicy-2016-08"]}
+
+classic_camel(proto) := {"listener": {"protocol": proto, "loadBalancerPort": 443, "instanceProtocol": "HTTP", "instancePort": 80}, "policyNames": ["ELBSecurityPolicy-2016-08"]}
+
+test_classic_nested_https_ssl_pass_here if {
+	every p in ["HTTPS", "SSL"] {
+		wiz.result == "pass" with input as classic(p)
+		wiz.result == "pass" with input as classic_camel(p)
+	}
+}
+
+test_classic_nested_http_tcp_skip if {
+	every p in ["HTTP", "TCP"] {
+		wiz.result == "skip" with input as classic(p)
+		wiz.result == "skip" with input as classic_camel(p)
+	}
+}
+
+test_classic_with_cnsa1_name_still_not_interim if {
+	wiz.result == "pass" with input as {"Listener": {"Protocol": "SSL"}, "PolicyNames": ["ELBSecurityPolicy-TLS13-1-3-2021-06"], "SslPolicy": "ELBSecurityPolicy-TLS13-1-3-2021-06"}
+}
+
+test_classic_no_protocol_not_skipped if {
+	wiz.result == "pass" with input as {"Listener": {}, "PolicyNames": ["x"]}
+}

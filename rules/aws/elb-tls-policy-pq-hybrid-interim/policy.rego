@@ -47,12 +47,24 @@ cnsa1_policies := {
 	"ELBSecurityPolicy-TLS13-1-2-RFC9151-FIPS-2023-07",
 }
 
-protocol := fieldd(input, "Protocol", "protocol", "")
+# Classic ELB ListenerDescriptions items nest the protocol in Listener and carry PolicyNames, not SslPolicy.
+nested := fieldd(input, "Listener", "listener", {})
+
+protocol := p if {
+	p := fieldd(input, "Protocol", "protocol", "")
+	p != ""
+} else := p if {
+	is_object(nested)
+	p := fieldd(nested, "Protocol", "protocol", "")
+} else := ""
+
+classic if is_array(fieldd(input, "PolicyNames", "policyNames", null))
 
 ssl_policy := fieldd(input, "SslPolicy", "sslPolicy", "")
 
-# Skip only a listener that is known to be plain (HTTP, TCP, UDP, TCP_UDP). SSL is graded; Classic ELB has no SslPolicy, so it always fails, or that shows neither
-# a protocol nor a policy. A missing protocol with a policy present is still graded.
+# Skip only a listener that is known to be plain (HTTP, TCP, UDP, TCP_UDP), or that shows neither
+# a protocol nor a policy. A missing protocol with a policy present is still graded. A Classic HTTPS
+# or SSL listener has no ELB TLS security policy, so it always lands in the fail tier.
 out_of_scope if {
 	is_string(protocol)
 	protocol != ""
@@ -62,10 +74,13 @@ out_of_scope if {
 out_of_scope if {
 	protocol == ""
 	ssl_policy == ""
+	not classic
 }
 
 tier := "skip" if {
 	out_of_scope
+} else := "fail" if {
+	classic
 } else := "pass" if {
 	ssl_policy in pq_policies
 } else := "interim" if {

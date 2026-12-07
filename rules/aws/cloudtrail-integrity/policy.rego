@@ -41,4 +41,4 @@ result := "fail" if count(gaps) > 0
 
 currentConfiguration := sprintf("Trail is missing: %s.", [concat(", ", gaps)]) if result == "fail"
 
-expectedConfiguration := "Trail has log file validation, KMS encryption with a customer managed key, and multi-region coverage."
+expectedConfiguration := "Trail has log file validation, KMS encryption, and multi-region coverage."

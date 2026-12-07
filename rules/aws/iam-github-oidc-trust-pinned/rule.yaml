@@ -17,7 +17,8 @@ description: >-
   ForAllValues and IfExists forms do not count, because they also match when the claim is absent.
   Under one such operator every aud value must be sts.amazonaws.com, and under one such operator
   every sub value must have the form repo:OWNER/REPO, optionally followed by a colon and more, with
-  a non-empty owner and repository. Under StringLike the owner and repository may not contain * or
+  a non-empty owner and repository; GitHub's immutable-id form repo:OWNER@ID/REPO@ID is accepted
+  the same way. Under StringLike the owner and repository may not contain * or
   ?; wildcards after the repository are allowed. Condition key names match in any case.
 severity: CRITICAL
 target_native_types: [role]

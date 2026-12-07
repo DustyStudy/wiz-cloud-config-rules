@@ -67,7 +67,12 @@ elb-listener-policy:  # rules: elb-tls-policy-pq-hybrid, elb-tls-policy-pq-hybri
   fail_notes:
     - ELBSecurityPolicy-TLS13-1-0-PQ-2025-09       # PQ, but allows TLS 1.0 and 1.1
     - ELBSecurityPolicy-TLS13-1-0-FIPS-PQ-2025-09  # PQ, but allows TLS 1.0 and 1.1
-    - ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP3-FIPS-PQ-2026-07  # backend only, not a listener choice
+    - ELBSecurityPolicy-TLS13-1-2-CNSA2-INTEROP3-FIPS-PQ-2026-07  # backend only, not a listener choice; not listed by describe-ssl-policies in us-gov-west-1 or us-gov-east-1 (2026-12-07)
+    - ELBSecurityPolicy-TLS13-1-2-Ext0-RFC9151-FIPS-2023-07       # adds an RSA key exchange suite: not strict CNSA 1.0
+    - ELBSecurityPolicy-TLS13-1-2-RFC9151-INTEROP1-FIPS-2023-07   # INTEROP1-4 add AES-128, CBC or RSA key exchange suites: not strict CNSA 1.0
+    - ELBSecurityPolicy-TLS13-1-2-RFC9151-INTEROP2-FIPS-2023-07
+    - ELBSecurityPolicy-TLS13-1-2-RFC9151-INTEROP3-FIPS-2023-07
+    - ELBSecurityPolicy-TLS13-1-2-RFC9151-INTEROP4-FIPS-2023-07
 
 apigw-domain-policy:  # rules: apigw-domain-tls-policy-pq, apigw-domain-tls-policy-pq-interim
   pass:

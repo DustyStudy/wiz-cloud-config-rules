@@ -38,7 +38,7 @@ cnsa1_policies := {
 
 # REST API (v1) domains carry SecurityPolicy on the resource; HTTP/WebSocket (v2) domains carry it
 # in each DomainNameConfigurations entry. Grade every policy found; none found means the default,
-# TLS_1_2, which allows suites outside CNSA 1.0.
+# TLS_1_2, which allows classical TLS 1.2 suites outside CNSA 1.0.
 configs := fieldd(input, "DomainNameConfigurations", "domainNameConfigurations", [])
 
 found contains p if {
@@ -72,7 +72,7 @@ default result := "pass"
 
 result := "fail" if tier == "fail"
 
-currentConfiguration := sprintf("Security policy %v has no PQ key exchange and allows TLS 1.2 suites outside CNSA 1.0 (NSA CSA PP-26-4956, section 2).", [concat(", ", sort([sprintf("%v", [p]) | some p in failing]))]) if {
+currentConfiguration := sprintf("Security policy %v has no PQ key exchange and allows classical suites or TLS below 1.3 outside CNSA 1.0 (NSA CSA PP-26-4956, section 2).", [concat(", ", sort([sprintf("%v", [p]) | some p in failing]))]) if {
 	result == "fail"
 	count(found) > 0
 } else := "No security policy is reported, so the TLS_1_2 default is assumed." if {
