@@ -27,6 +27,28 @@ uses [Semantic Versioning](https://semver.org/).
 - `docs/pqc-allow-list.yaml`: the shared copy of the PQC policy lists, taken
   from the AWS documentation on 2026-12-05. `check-rules.sh` fails when it and
   the rules disagree.
+- `scripts/live_eval.py`: captures real AWS configurations read-only and runs
+  every matching rule through OPA. `proof/govcloud`: short-lived,
+  intentionally non-compliant fixtures for resource types an account lacks.
+- [docs/GOVCLOUD-LIVE-TEST.md](docs/GOVCLOUD-LIVE-TEST.md): results of running
+  the rules against a GovCloud (US) test organization.
+
+### Fixed
+
+- `elb-tls-policy-pq-hybrid`, `elb-tls-policy-pq-hybrid-interim`: a Classic
+  ELB listener in its real `describe-load-balancers` shape (`Listener`
+  nested, `PolicyNames`) was skipped; it is now graded (fails the base rule).
+- `apigw-domain-tls-policy-pq`, `sg-no-public-management-ports`,
+  `cloudtrail-integrity`: messages now say what the rule found and checks.
+
+### Changed
+
+- `rule.yaml` notes from the GovCloud run: access-log sink buckets fail
+  `s3-server-access-logging` by design; HTTP and WebSocket API domains cannot
+  set a PQ policy; GovCloud API Gateway refused the non-FIPS PQ policy and
+  accepted the FIPS one; ML-DSA keys can be created in GovCloud.
+- `docs/pqc-allow-list.yaml`: the RFC 9151 `Ext0` and `INTEROP1`-`4` ELB
+  policies GovCloud offers are listed as failing.
 
 ## [0.3.1] - 2026-12-04
 

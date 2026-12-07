@@ -70,11 +70,11 @@ test_camel_case_fails if {
 }
 
 test_fail_message if {
-	wiz.currentConfiguration == "Ingress open to the internet on management port(s): 22." with input as sg([perm("tcp", 22, 22, ["0.0.0.0/0"], [])])
+	wiz.currentConfiguration == "Ingress from the internet or a range wider than /8 (IPv4) or /7 (IPv6) reaches management port(s): 22." with input as sg([perm("tcp", 22, 22, ["0.0.0.0/0"], [])])
 }
 
 test_fail_message_both_ports if {
-	wiz.currentConfiguration == "Ingress open to the internet on management port(s): 22, 3389." with input as sg([{"IpProtocol": "-1", "Ipv6Ranges": [{"CidrIpv6": "::/0"}]}])
+	wiz.currentConfiguration == "Ingress from the internet or a range wider than /8 (IPv4) or /7 (IPv6) reaches management port(s): 22, 3389." with input as sg([{"IpProtocol": "-1", "Ipv6Ranges": [{"CidrIpv6": "::/0"}]}])
 }
 
 test_permissions_null_fails if {
@@ -162,7 +162,7 @@ test_bare_zero_v6_fails if {
 }
 
 test_split_range_message if {
-	wiz.currentConfiguration == "Ingress open to the internet on management port(s): 22." with input as sg([perm("tcp", 22, 22, ["0.0.0.0/1"], [])])
+	wiz.currentConfiguration == "Ingress from the internet or a range wider than /8 (IPv4) or /7 (IPv6) reaches management port(s): 22." with input as sg([perm("tcp", 22, 22, ["0.0.0.0/1"], [])])
 }
 
 test_broad_range_other_port_passes if {

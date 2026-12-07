@@ -22,9 +22,8 @@ remediation: |
   Disable the key first and watch for failed calls before you delete it.
 
   ML_KEM_* keys use KeyUsage ENCAPSULATE_DECAPSULATE. AWS CLI 2.37.4 (botocore 1.43.115) does not
-  list the ML_KEM_* specs, so create them with a newer SDK or provider. GovCloud availability of
-  ML_DSA and ML_KEM keys is not confirmed by the AWS GovCloud (US) User Guide; check before planning
-  on them there.
+  list the ML_KEM_* specs, so create them with a newer SDK or provider. ML_DSA_44 and ML_DSA_87 keys
+  were created in GovCloud us-gov-west-1 (2026-12-07); ML_KEM was not tried there.
 
   ```hcl
   resource "aws_kms_key" "signing" {

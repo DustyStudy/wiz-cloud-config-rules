@@ -22,13 +22,15 @@ variable "expected_account_id" {
 }
 
 variable "enable_transfer" {
+  # Off: GovCloud rejected PUBLIC ("Invalid server type: PUBLIC", 2026-12-07) and the cost-guard SCP
+  # denies the ec2:CreateVpcEndpoint a VPC-type server needs, so this org cannot create one.
   description = "Create the Transfer Family SFTP server (about $0.30 per hour while it exists)."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "apigw_pq_policy" {
   description = "Post-quantum security policy for the REST API custom domain."
   type        = string
-  default     = "SecurityPolicy_TLS13_1_2_PQ_2025_09"
+  default     = "SecurityPolicy_TLS13_1_2_FIPS_PQ_2025_09" # GovCloud refused the non-FIPS one (2026-12-07)
 }

@@ -18,7 +18,9 @@ advisory: "NSA CSA PP-26-4956 (Immediate Actions to Push Toward Post-Quantum, De
 remediation: |
   Set a PQ security policy on the domain. Enhanced policies also need an endpoint access mode.
   Edge-optimized domains have no PQ policy yet; SecurityPolicy_TLS13_2025_EDGE is the interim
-  choice there. In GovCloud, edge-optimized domains are not available.
+  choice there. In GovCloud, edge-optimized domains are not available, and a REST regional domain
+  rejected SecurityPolicy_TLS13_1_2_PQ_2025_09 but accepted SecurityPolicy_TLS13_1_2_FIPS_PQ_2025_09
+  (us-gov-west-1, 2026-12-07): use the FIPS variants there.
 
   HTTP and WebSocket API (apigatewayv2) domains accept only TLS_1_0 and TLS_1_2 (AWS CLI 2.37.4
   enum, Dec 2026), so they fail the PQ rule until AWS adds PQ policies there. Options: set TLS_1_2
