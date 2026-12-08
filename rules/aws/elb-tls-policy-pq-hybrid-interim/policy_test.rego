@@ -113,3 +113,26 @@ test_classic_nested_protocol_wins if {
 test_nested_https_without_policy_names_graded if {
 	wiz.result == "pass" with input as {"Protocol": "HTTP", "Listener": {"Protocol": "HTTPS"}}
 }
+
+# An unrecognized protocol is graded; the base rule reports a weak or missing policy.
+test_unknown_protocol_graded if {
+	wiz.result == "pass" with input as {"Protocol": "FOO", "SslPolicy": "ELBSecurityPolicy-2016-08"}
+	wiz.result == "fail" with input as {"Protocol": "FOO", "SslPolicy": "ELBSecurityPolicy-TLS13-1-3-2021-06"}
+}
+
+# A blank protocol counts as missing: skipped without a policy, graded with one.
+test_blank_protocol_is_missing if {
+	wiz.result == "skip" with input as {"Protocol": " "}
+	wiz.result == "fail" with input as {"Protocol": " ", "SslPolicy": "ELBSecurityPolicy-TLS13-1-3-2021-06"}
+}
+
+test_plain_protocols_skip if {
+	every p in ["UDP", "TCP_UDP", "GENEVE", "QUIC", "TCP_QUIC", " http "] {
+		wiz.result == "skip" with input as {"Protocol": p, "SslPolicy": "ELBSecurityPolicy-TLS13-1-3-2021-06"}
+	}
+}
+
+# A nested Listener is Classic: a merged CNSA 1.0 SslPolicy does not make it interim; the base rule reports it.
+test_nested_listener_ignores_merged_ssl_policy if {
+	wiz.result == "pass" with input as {"Listener": {"Protocol": "HTTPS", "LoadBalancerPort": 443}, "SslPolicy": "ELBSecurityPolicy-TLS13-1-3-2021-06"}
+}

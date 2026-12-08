@@ -41,6 +41,14 @@ cnsa1_policies := {
 # TLS_1_2, which allows classical TLS 1.2 suites outside CNSA 1.0.
 configs := fieldd(input, "DomainNameConfigurations", "domainNameConfigurations", [])
 
+# Anything but an array of objects is malformed and fails closed, whatever the top-level policy says.
+malformed_configs if not is_array(configs)
+
+malformed_configs if {
+	some c in configs
+	not is_object(c)
+}
+
 found contains p if {
 	p := fieldd(input, "SecurityPolicy", "securityPolicy", "")
 	p != ""
@@ -63,6 +71,8 @@ failing := {p | some p in policies; not p in pq_policies; not p in cnsa1_policie
 interim := {p | some p in policies; p in cnsa1_policies}
 
 tier := "fail" if {
+	malformed_configs
+} else := "fail" if {
 	count(failing) > 0
 } else := "interim" if {
 	count(interim) > 0
@@ -72,7 +82,10 @@ default result := "pass"
 
 result := "fail" if tier == "fail"
 
-currentConfiguration := sprintf("Security policy %v has no PQ key exchange and allows classical suites or TLS below 1.3 outside CNSA 1.0 (NSA CSA PP-26-4956, section 2).", [concat(", ", sort([sprintf("%v", [p]) | some p in failing]))]) if {
+currentConfiguration := "DomainNameConfigurations is not an array of objects, so its security policies cannot be graded." if {
+	result == "fail"
+	malformed_configs
+} else := sprintf("Security policy %v has no PQ key exchange and allows classical suites or TLS below 1.3 outside CNSA 1.0 (NSA CSA PP-26-4956, section 2).", [concat(", ", sort([sprintf("%v", [p]) | some p in failing]))]) if {
 	result == "fail"
 	count(found) > 0
 } else := "No security policy is reported, so the TLS_1_2 default is assumed." if {

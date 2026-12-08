@@ -63,3 +63,11 @@ test_v2_interim_configuration if {
 test_fail_message if {
 	wiz.currentConfiguration == "Security policy SecurityPolicy_TLS13_1_3_2025_09 is classical TLS 1.3: interim only, no PQ key exchange (NSA CSA PP-26-4956, section 2)." with input as {"SecurityPolicy": "SecurityPolicy_TLS13_1_3_2025_09"}
 }
+
+# Malformed v2 configurations land in the fail tier, which the base rule reports; a CNSA 1.0
+# top-level policy does not make them interim.
+test_malformed_configurations_not_interim if {
+	every c in ["x", [{"SecurityPolicy": "SecurityPolicy_TLS13_1_3_2025_09"}, 7]] {
+		wiz.result == "pass" with input as {"SecurityPolicy": "SecurityPolicy_TLS13_1_3_2025_09", "DomainNameConfigurations": c}
+	}
+}

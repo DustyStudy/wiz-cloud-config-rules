@@ -6,8 +6,9 @@ description: >-
   SecurityPolicy_TLS13_1_2_2021_06 and the TLS 1.2 edge policies. The six
   SecurityPolicy_TLS13_1_2_..._PQ_2025_09 policies pass, and so do the classical TLS 1.3-only
   policies. The policy is read from SecurityPolicy (REST API domains) and from each
-  DomainNameConfigurations entry (HTTP and WebSocket API domains); the worst one decides. No policy
-  means the TLS_1_2 default. Policy names match exactly. Tiers follow NSA CSA PP-26-4956 (Immediate
+  DomainNameConfigurations entry (HTTP and WebSocket API domains); the worst one decides.
+  DomainNameConfigurations that is not an array of objects fails. No policy means the TLS_1_2
+  default. Policy names match exactly. Tiers follow NSA CSA PP-26-4956 (Immediate
   Actions to Push Toward Post-Quantum, Dec 2026): PASS is post-quantum or hybrid PQ; INTERIM is CNSA
   1.0 classical; FAIL is anything weaker. Rule apigw-domain-tls-policy-pq-interim reports the other
   tier.

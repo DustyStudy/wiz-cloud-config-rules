@@ -71,3 +71,18 @@ test_fail_message_missing if {
 test_fail_message_non_string if {
 	wiz.currentConfiguration == "Security policy 42 has no PQ key exchange and allows classical suites or TLS below 1.3 outside CNSA 1.0 (NSA CSA PP-26-4956, section 2)." with input as {"SecurityPolicy": 42}
 }
+
+# A valid top-level policy must not mask malformed v2 configurations.
+test_malformed_configurations_fail if {
+	every c in ["SecurityPolicy_TLS13_1_2_PQ_2025_09", ["SecurityPolicy_TLS13_1_2_PQ_2025_09"], [{"SecurityPolicy": "SecurityPolicy_TLS13_1_2_PQ_2025_09"}, 7], {"SecurityPolicy": "SecurityPolicy_TLS13_1_2_PQ_2025_09"}] {
+		wiz.result == "fail" with input as {"SecurityPolicy": "SecurityPolicy_TLS13_1_2_PQ_2025_09", "DomainNameConfigurations": c}
+	}
+}
+
+test_fail_message_malformed if {
+	wiz.currentConfiguration == "DomainNameConfigurations is not an array of objects, so its security policies cannot be graded." with input as {"SecurityPolicy": "SecurityPolicy_TLS13_1_2_PQ_2025_09", "domainNameConfigurations": "x"}
+}
+
+test_null_configurations_are_absent if {
+	wiz.result == "pass" with input as {"SecurityPolicy": "SecurityPolicy_TLS13_1_2_PQ_2025_09", "DomainNameConfigurations": null}
+}

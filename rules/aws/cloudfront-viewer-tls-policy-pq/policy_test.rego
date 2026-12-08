@@ -40,8 +40,18 @@ test_null_pascal_falls_back_to_camel if {
 	wiz.result == "fail" with input as {"ViewerCertificate": {"MinimumProtocolVersion": null, "minimumProtocolVersion": "TLSv1"}}
 }
 
-test_string_true_default_certificate_is_not_default if {
-	wiz.result == "pass" with input as {"ViewerCertificate": {"CloudFrontDefaultCertificate": "true", "MinimumProtocolVersion": "TLSv1.2_2021"}}
+test_non_boolean_default_certificate_fails if {
+	every f in ["true", "false", 1, {}] {
+		wiz.result == "fail" with input as {"ViewerCertificate": {"CloudFrontDefaultCertificate": f, "MinimumProtocolVersion": "TLSv1.2_2021"}}
+	}
+}
+
+test_fail_message_non_boolean_default_certificate if {
+	wiz.currentConfiguration == "ViewerCertificate CloudFrontDefaultCertificate true is not a boolean, so the default certificate cannot be ruled out." with input as {"ViewerCertificate": {"CloudFrontDefaultCertificate": "true", "MinimumProtocolVersion": "TLSv1.2_2021"}}
+}
+
+test_null_default_certificate_is_absent if {
+	wiz.result == "pass" with input as {"ViewerCertificate": {"CloudFrontDefaultCertificate": null, "MinimumProtocolVersion": "TLSv1.2_2021"}}
 }
 
 test_fail_message_default_certificate if {

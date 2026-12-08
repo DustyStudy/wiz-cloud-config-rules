@@ -21,6 +21,22 @@ uses [Semantic Versioning](https://semver.org/).
   `Listener.Protocol` now wins over a top-level `Protocol` whether or not
   `PolicyNames` is present. A merged input with top-level `HTTP` and a nested
   `HTTPS` listener but no `PolicyNames` was skipped; it is now graded.
+- `elb-tls-policy-pq-hybrid` and `elb-tls-policy-pq-hybrid-interim`: only
+  known plain protocols (HTTP, TCP, UDP, TCP_UDP, GENEVE, QUIC, TCP_QUIC) are
+  skipped. An unrecognized protocol such as `FOO` was skipped even with a weak
+  `SslPolicy`; it is now graded. A blank protocol counts as missing.
+- `elb-tls-policy-pq-hybrid` and `elb-tls-policy-pq-hybrid-interim`: a nested
+  `Listener` object now always selects the Classic path. A merged input with a
+  Classic HTTPS listener, no `PolicyNames` and a top-level PQ `SslPolicy`
+  passed the base rule; it now fails it (the interim rule passes it).
+- `cloudfront-viewer-tls-policy-pq`: a `CloudFrontDefaultCertificate` that is
+  present but not a boolean (such as the string `"true"`) now fails instead of
+  counting as a custom certificate. The expected-configuration message now
+  lists the accepted viewer policies (TLSv1.2_2018 through TLSv1.3_2025).
+- `apigw-domain-tls-policy-pq` and `apigw-domain-tls-policy-pq-interim`:
+  `DomainNameConfigurations` that is not an array of objects now fails the
+  base rule (the interim rule passes it), so a valid top-level
+  `SecurityPolicy` no longer masks it.
 
 ### Known limits
 

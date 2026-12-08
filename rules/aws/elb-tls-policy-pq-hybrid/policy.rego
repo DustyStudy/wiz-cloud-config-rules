@@ -50,29 +50,36 @@ cnsa1_policies := {
 # Classic ELB ListenerDescriptions items nest the protocol in Listener and carry PolicyNames, not SslPolicy.
 nested := fieldd(input, "Listener", "listener", {})
 
+# A string protocol is compared trimmed and upper-cased, so a blank one counts as missing.
+norm(p) := trim_space(upper(p)) if {
+	is_string(p)
+} else := p
+
 # A listener's own protocol is the nested one; prefer it, with or without PolicyNames, so a merged
 # top-level value cannot hide it.
 protocol := p if {
 	is_object(nested)
-	p := fieldd(nested, "Protocol", "protocol", "")
+	p := norm(fieldd(nested, "Protocol", "protocol", ""))
 	p != ""
 } else := p if {
-	p := fieldd(input, "Protocol", "protocol", "")
+	p := norm(fieldd(input, "Protocol", "protocol", ""))
 	p != ""
 } else := ""
 
+# A nested Listener object is the Classic shape: graded by PolicyNames, never by a merged SslPolicy.
 classic if is_array(fieldd(input, "PolicyNames", "policyNames", null))
+
+classic if is_object(field(input, "Listener", "listener"))
+
+# Plain ELB listener protocols (ALB, NLB, GWLB, Classic) that carry no ELB TLS policy.
+plain_protocols := {"HTTP", "TCP", "UDP", "TCP_UDP", "GENEVE", "QUIC", "TCP_QUIC"}
 
 ssl_policy := fieldd(input, "SslPolicy", "sslPolicy", "")
 
-# Skip only a listener that is known to be plain (HTTP, TCP, UDP, TCP_UDP), or that shows neither
-# a protocol nor a policy. A missing protocol with a policy present is still graded. A Classic HTTPS
-# or SSL listener has no ELB TLS security policy, so it always lands in the fail tier.
-out_of_scope if {
-	is_string(protocol)
-	protocol != ""
-	not trim_space(upper(protocol)) in {"HTTPS", "TLS", "SSL"}
-}
+# Skip only a listener that is known to be plain, or that shows neither a protocol nor a policy.
+# A missing or unrecognized protocol is still graded, so the policy decides. A Classic HTTPS or SSL
+# listener has no ELB TLS security policy, so it always lands in the fail tier.
+out_of_scope if protocol in plain_protocols
 
 out_of_scope if {
 	protocol == ""
