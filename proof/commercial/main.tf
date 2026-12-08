@@ -6,6 +6,7 @@ data "aws_partition" "current" {}
 data "aws_caller_identity" "current" {}
 
 data "aws_availability_zones" "available" {
+  #checkov:skip=CKV_AWS_394:proof stack takes the first two zones; a new zone changes nothing it creates
   state = "available"
   # use1-az3 lacks capacity for newer instance and endpoint types.
   exclude_zone_ids = ["use1-az3"]
@@ -167,6 +168,7 @@ resource "aws_lb_listener" "alb" {
 resource "aws_lb" "nlb" {
   #checkov:skip=CKV_AWS_91:short-lived internal proof NLB, no traffic to log
   #checkov:skip=CKV_AWS_150:deletion protection off so the stack destroys the same day
+  #checkov:skip=CKV_AWS_152:no targets; cross-zone balancing is irrelevant to the listener policy fixture
   name                       = "${local.name}-nlb"
   internal                   = true
   load_balancer_type         = "network"
@@ -214,6 +216,7 @@ resource "aws_lb_listener" "nlb" {
 resource "aws_elb" "classic" {
   #checkov:skip=CKV_AWS_92:short-lived internal proof Classic ELB, no traffic to log
   #checkov:skip=CKV_AWS_127:intentional non-compliant Wiz rule fixture; Classic ELB has no PQ policy
+  #checkov:skip=CKV_AWS_376:backend leg is plain HTTP to no instances; the fixture is the HTTPS front listener
   name            = "${local.name}-clb"
   internal        = true
   subnets         = aws_subnet.private[*].id
@@ -444,6 +447,8 @@ resource "aws_cloudfront_distribution" "default_cert" { # fail: default *.cloudf
   #checkov:skip=CKV_AWS_68:disabled short-lived proof distribution; no WAF needed
   #checkov:skip=CKV_AWS_86:disabled short-lived proof distribution; no traffic to log
   #checkov:skip=CKV_AWS_174:intentional non-compliant Wiz rule fixture (default certificate, TLSv1)
+  #checkov:skip=CKV_AWS_216:disabled on purpose; the rule grades ViewerCertificate only
+  #checkov:skip=CKV_AWS_374:no geo restriction on a disabled proof distribution
   #checkov:skip=CKV_AWS_310:no origin failover for an empty proof origin
   #checkov:skip=CKV2_AWS_32:no response headers policy needed on a disabled distribution
   #checkov:skip=CKV2_AWS_42:intentional non-compliant Wiz rule fixture (default certificate)
@@ -490,7 +495,7 @@ resource "aws_acm_certificate" "cf" {
   count             = var.cloudfront_zone_name == "" ? 0 : 1
   domain_name       = "${local.name}.${var.cloudfront_zone_name}"
   validation_method = "DNS"
-  key_algorithm     = "EC_prime256v1"
+  key_algorithm     = "EC_prime256v1" #gitleaks:allow ACM algorithm name, not a secret
 
   lifecycle {
     create_before_destroy = true
@@ -518,6 +523,8 @@ resource "aws_acm_certificate_validation" "cf" {
 #trivy:ignore:AWS-0011
 resource "aws_cloudfront_distribution" "pq" { # pass: custom certificate, TLSv1.2_2025
   #checkov:skip=CKV_AWS_68:disabled short-lived proof distribution; no WAF needed
+  #checkov:skip=CKV_AWS_216:disabled on purpose; the rule grades ViewerCertificate only
+  #checkov:skip=CKV_AWS_374:no geo restriction on a disabled proof distribution
   #checkov:skip=CKV_AWS_86:disabled short-lived proof distribution; no traffic to log
   #checkov:skip=CKV_AWS_310:no origin failover for an empty proof origin
   #checkov:skip=CKV2_AWS_32:no response headers policy needed on a disabled distribution
