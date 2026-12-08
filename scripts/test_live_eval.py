@@ -1,5 +1,6 @@
 """Self-check for live_eval.py shape builders, with canned API responses. No AWS or OPA needed."""
 
+import json
 import os
 import sys
 import unittest
@@ -83,6 +84,18 @@ class ShapeTests(unittest.TestCase):
         got = list(live_eval.capture_listeners(fake({"elb": elb, "elbv2": v2}), "r"))
         self.assertEqual(got, [("r", "listener", "clb:443", ld)])
 
+    def test_alb_listener_instance_and_db_pass_through(self):
+        li = {"ListenerArn": "l1", "Protocol": "HTTPS", "SslPolicy": "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09"}
+        v2 = {"describe_load_balancers": {"LoadBalancers": [{"LoadBalancerArn": "lb1"}]}, "describe_listeners": {"Listeners": [li]}}
+        elb = {"describe_load_balancers": {"LoadBalancerDescriptions": []}}
+        self.assertEqual(list(live_eval.capture_listeners(fake({"elb": elb, "elbv2": v2}), "r")), [("r", "listener", "l1", li)])
+        inst = {"InstanceId": "i-1", "MetadataOptions": {"HttpTokens": "optional", "HttpEndpoint": "enabled"}}
+        ec2 = {"describe_volumes": {}, "describe_instances": {"Reservations": [{"Instances": [inst]}]}, "describe_security_groups": {}}
+        self.assertEqual(list(live_eval.capture_ec2(fake({"ec2": ec2}), "r")), [("r", "instance", "i-1", inst)])
+        db = {"DBInstanceArn": "arn:db", "StorageEncrypted": False, "PubliclyAccessible": False}
+        rds = {"describe_db_instances": {"DBInstances": [db]}}
+        self.assertEqual(list(live_eval.capture_rds(fake({"rds": rds}), "r")), [("r", "DBInstance", "arn:db", db)])
+
     def test_certificate_and_server_are_nested(self):
         acm = {"list_certificates": {"CertificateSummaryList": [{"CertificateArn": "c"}]}, "describe_certificate": {"Certificate": {"KeyAlgorithm": "RSA-2048"}}}
         self.assertEqual(list(live_eval.capture_certificates(fake({"acm": acm}), "r")), [("r", "certificate", "c", {"Certificate": {"KeyAlgorithm": "RSA-2048"}})])
@@ -90,11 +103,54 @@ class ShapeTests(unittest.TestCase):
         t = {"list_servers": {"Servers": [{"ServerId": "s-1"}]}, "describe_server": {"Server": srv}}
         self.assertEqual(list(live_eval.capture_servers(fake({"transfer": t}), "r")), [("r", "server", "s", {"Server": srv})])
 
+    def test_bucket_location_eu_means_eu_west_1(self):
+        s3 = {
+            "list_buckets": {"Buckets": [{"Name": "old"}]},
+            "get_bucket_location": {"LocationConstraint": "EU"},
+            "get_bucket_policy": ApiError("NoSuchBucketPolicy"),
+            "get_bucket_encryption": ApiError("ServerSideEncryptionConfigurationNotFoundError"),
+            "get_bucket_logging": {},
+            "get_bucket_versioning": {},
+            "get_public_access_block": ApiError("NoSuchPublicAccessBlockConfiguration"),
+        }
+        got = list(live_eval.capture_buckets(fake({"s3": s3}), ["eu-west-1"]))
+        self.assertEqual([(x[0], x[2]) for x in got], [("eu-west-1", "old")])
+
+    def test_distribution_drops_origin_secrets(self):
+        summary = {
+            "Id": "E1", "ARN": "d1",
+            "ViewerCertificate": {"MinimumProtocolVersion": "TLSv1.2_2021"},
+            "Origins": {"Items": [{"CustomHeaders": {"Items": [{"HeaderName": "X-Origin-Verify", "HeaderValue": "s3cr3t"}]}}]},
+        }
+
+        class Cf(FakeClient):
+            def list_distributions(self, **_kwargs):
+                return {"DistributionList": {"Items": [summary], "IsTruncated": False}}
+
+        got = list(live_eval.capture_distributions(lambda _s, _r: Cf({}), "us-east-1"))
+        self.assertNotIn("s3cr3t", json.dumps(got))
+        self.assertEqual(got[0][3], {"Id": "E1", "ARN": "d1", "ViewerCertificate": {"MinimumProtocolVersion": "TLSv1.2_2021"}})
+
     def test_domains_from_both_apis(self):
         v1 = {"get_domain_names": {"items": [{"domainName": "a", "securityPolicy": "TLS_1_2"}]}}
         v2 = {"get_domain_names": {"Items": [{"DomainName": "b", "DomainNameConfigurations": [{"SecurityPolicy": "TLS_1_2"}]}]}}
         ids = [x[2] for x in live_eval.capture_domains(fake({"apigateway": v1, "apigatewayv2": v2}), "r")]
         self.assertEqual(ids, ["a", "b"])
+
+    def test_distributions_paginate_once_per_account(self):
+        page1 = {"DistributionList": {"Items": [{"ARN": "d1", "ViewerCertificate": {"CloudFrontDefaultCertificate": True}}], "IsTruncated": True, "NextMarker": "m"}}
+        page2 = {"DistributionList": {"Items": [{"ARN": "d2", "ViewerCertificate": {"MinimumProtocolVersion": "TLSv1.2_2025"}}], "IsTruncated": False}}
+
+        class Cf(FakeClient):
+            def list_distributions(self, **kwargs):
+                return page2 if kwargs.get("Marker") == "m" else page1
+
+        got = list(live_eval.capture_distributions(lambda _s, _r: Cf({}), "us-east-1"))
+        self.assertEqual([(x[0], x[1], x[2]) for x in got], [("global", "distribution", "d1"), ("global", "distribution", "d2")])
+        self.assertEqual(got[1][3]["ViewerCertificate"], {"MinimumProtocolVersion": "TLSv1.2_2025"})
+        self.assertEqual(list(live_eval.capture_distributions(None, "us-gov-west-1")), [])  # no GovCloud endpoint
+        items, _ = live_eval.capture_account(lambda s, _r: Cf({}) if s == "cloudfront" else FakeClient(EMPTY[s]), "1", ["us-east-1", "us-west-2"])
+        self.assertEqual([i["id"] for i in items], ["d1", "d2"])  # global: not repeated per region
 
     def test_failing_service_is_recorded_not_fatal(self):
         def client(service, _region):
@@ -161,6 +217,7 @@ EMPTY = {
     "logs": {"describe_log_groups": {}},
     "cloudtrail": {"describe_trails": {}},
     "rds": {"describe_db_instances": {}},
+    "cloudfront": {"list_distributions": {}},
 }
 
 if __name__ == "__main__":

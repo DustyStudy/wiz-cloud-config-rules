@@ -5,12 +5,20 @@ Two steps, because the AWS credentials and OPA usually live on different hosts:
 
   capture   (needs boto3 and AWS credentials; read-only Describe/Get/List calls only)
       python scripts/live_eval.py capture --profiles p1,p2 --regions us-gov-west-1,us-gov-east-1 --out DIR
+      python scripts/live_eval.py capture --profiles p3 --regions us-east-1 --out DIR   (commercial)
   evaluate  (needs opa; stdlib only)
       python3 scripts/live_eval.py evaluate --in DIR [--opa ~/bin/opa] [--rules rules/aws]
 
 capture writes DIR/inputs.json: one item per resource, {account, region, nativeType, id, input}, where
 input is the AWS API shape the rules read. evaluate runs every rule whose target_native_types holds
 the item's nativeType and writes DIR/results.json and DIR/results.md.
+
+API Gateway domains are listed by both apigateway (REST shape) and apigatewayv2 (HTTP shape). A
+regional domain that both list appears twice in inputs.json and results.md, under different ids
+(the v1 ARN and the domain name). That grades both input shapes. Count a domain once.
+
+--out DIR may hold sensitive configuration (bucket policies, role trust policies, resource ARNs). Keep
+it outside the repository, or at least do not commit it.
 """
 
 import argparse
@@ -75,6 +83,7 @@ def capture_buckets(client, regions):
             region = b.get("BucketRegion") or (
                 s3.get_bucket_location(Bucket=name).get("LocationConstraint") or "us-east-1"
             )
+            region = {"EU": "eu-west-1"}.get(region, region)  # legacy GetBucketLocation value
             if region not in regions:
                 continue
             c = client("s3", region)
@@ -197,6 +206,23 @@ def capture_roles(client, _region):
         yield "global", "role", r["Arn"], r
 
 
+def capture_distributions(client, region):
+    """CloudFront is global: one call per account. Summaries carry ViewerCertificate flat, as the rule reads."""
+    if region.startswith("us-gov-"):  # CloudFront has no GovCloud endpoint
+        return
+    cf, kwargs = client("cloudfront", None), {}
+    while True:  # ListDistributions nests Items and NextMarker under DistributionList
+        dl = cf.list_distributions(**kwargs).get("DistributionList", {})
+        for d in dl.get("Items", []):
+            # Only what cloudfront-viewer-tls-policy-pq reads: Origins can carry CustomHeaders values
+            # (often an origin-verify shared secret) that must not reach inputs.json.
+            keep = {k: d[k] for k in ("Id", "ARN", "ViewerCertificate") if k in d}
+            yield "global", "distribution", d["ARN"], keep
+        if not dl.get("IsTruncated"):
+            return
+        kwargs = {"Marker": dl["NextMarker"]}
+
+
 REGIONAL = [
     capture_keys, capture_listeners, capture_certificates, capture_domains, capture_servers,
     capture_ec2, capture_logs, capture_trails, capture_rds,
@@ -206,7 +232,7 @@ REGIONAL = [
 def capture_account(client, account, regions):
     """Items and errors for one account. A failing service is recorded and the rest continue."""
     items, errors = [], []
-    jobs = [(capture_buckets, regions), (capture_roles, regions[0])]
+    jobs = [(capture_buckets, regions), (capture_roles, regions[0]), (capture_distributions, regions[0])]
     jobs += [(fn, r) for r in regions for fn in REGIONAL]
     for fn, arg in jobs:
         try:
@@ -225,7 +251,10 @@ def cmd_capture(args):
     from botocore.config import Config
 
     regions = args.regions.split(",")
-    cfg = Config(use_fips_endpoint=not args.no_fips, retries={"mode": "standard"})
+    # botocore 1.43 builds FIPS hosts that do not exist for S3 and CloudFront in us-east-1
+    # (s3-fips.aws-global, cloudfront-fips.aws-global): regional S3, and CloudFront's real FIPS host.
+    cfg = Config(use_fips_endpoint=not args.no_fips, retries={"mode": "standard"}, s3={"us_east_1_regional_endpoint": "regional"})
+    overrides = {} if args.no_fips else {"cloudfront": "https://cloudfront-fips.amazonaws.com"}
     out = {"profiles": [], "items": [], "errors": []}
     for profile in args.profiles.split(","):
         session = boto3.Session(profile_name=profile, region_name=regions[0])
@@ -235,7 +264,7 @@ def cmd_capture(args):
         def client(service, region, session=session, cache=cache):
             key = (service, region or regions[0])
             if key not in cache:
-                cache[key] = session.client(service, region_name=key[1], config=cfg)
+                cache[key] = session.client(service, region_name=key[1], config=cfg, endpoint_url=overrides.get(service))
             return cache[key]
 
         items, errors = capture_account(client, account, regions)
