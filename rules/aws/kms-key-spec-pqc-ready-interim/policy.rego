@@ -58,7 +58,7 @@ pass_specs := {
 	"ML_KEM_1024",
 }
 
-tier := "skip" if {
+tier := "missing" if {
 	raw == ""
 } else := "fail" if {
 	not is_string(raw)
@@ -70,9 +70,8 @@ tier := "skip" if {
 
 default result := "pass"
 
-result := "skip" if {
-	tier == "skip"
-} else := "fail" if {
+# Only the interim tier fails here; missing and fail-tier specs are reported by kms-key-spec-pqc-ready.
+result := "fail" if {
 	tier == "interim"
 }
 

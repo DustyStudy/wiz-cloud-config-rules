@@ -115,3 +115,38 @@ test_classic_no_protocol_fails if {
 test_classic_nested_protocol_wins if {
 	wiz.result == "fail" with input as {"Protocol": "HTTP", "Listener": {"Protocol": "HTTPS"}, "PolicyNames": ["ELBSecurityPolicy-2016-08"]}
 }
+
+# The nested protocol wins without PolicyNames too, so a merged HTTPS listener is graded, not skipped.
+test_nested_https_without_policy_names_graded if {
+	wiz.result == "fail" with input as {"Protocol": "HTTP", "Listener": {"Protocol": "HTTPS"}}
+}
+
+# An unrecognized protocol is graded, so a weak or missing policy cannot skip by a bad protocol value.
+test_unknown_protocol_graded if {
+	wiz.result == "fail" with input as {"Protocol": "FOO", "SslPolicy": "ELBSecurityPolicy-2016-08"}
+	wiz.result == "fail" with input as {"Protocol": "FOO"}
+	wiz.result == "pass" with input as {"Protocol": "FOO", "SslPolicy": "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09"}
+}
+
+# A blank protocol counts as missing: skipped without a policy, graded with one.
+test_blank_protocol_is_missing if {
+	wiz.result == "skip" with input as {"Protocol": " "}
+	wiz.result == "fail" with input as {"Protocol": " ", "SslPolicy": "ELBSecurityPolicy-2016-08"}
+}
+
+test_plain_protocols_skip if {
+	every p in ["UDP", "TCP_UDP", "GENEVE", "QUIC", "TCP_QUIC", " http "] {
+		wiz.result == "skip" with input as {"Protocol": p, "SslPolicy": "ELBSecurityPolicy-2016-08"}
+	}
+}
+
+# A nested Listener is Classic: a merged top-level PQ SslPolicy does not grade it.
+test_nested_listener_ignores_merged_ssl_policy if {
+	wiz.result == "fail" with input as {"Listener": {"Protocol": "HTTPS", "LoadBalancerPort": 443}, "SslPolicy": "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09"}
+	wiz.result == "fail" with input as {"listener": {"protocol": "SSL", "instancePort": 80}, "sslPolicy": "ELBSecurityPolicy-TLS13-1-3-2021-06"}
+}
+
+# A blank nested protocol stays missing; the merged top-level HTTP must not skip the Classic listener.
+test_classic_blank_nested_protocol_ignores_top_level if {
+	wiz.result == "fail" with input as {"Protocol": "HTTP", "Listener": {"Protocol": " "}, "PolicyNames": ["ELBSecurityPolicy-2016-08"]}
+}

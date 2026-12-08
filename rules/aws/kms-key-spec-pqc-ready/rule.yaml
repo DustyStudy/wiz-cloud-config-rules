@@ -6,8 +6,8 @@ description: >-
   ML_DSA_44/65/87, ML_KEM_512/768/1024, SYMMETRIC_DEFAULT and HMAC_224/256/384/512 pass; ML_DSA_44/65 and ML_KEM_512/768 are
   commercial PQ, not CNSA 2.0. CNSA 1.0 specs (RSA_3072, RSA_4096, ECC_NIST_P384, ECC_NIST_P521)
   pass here. The key spec is read from KeySpec, or the older CustomerMasterKeySpec, nested under
-  KeyMetadata or flat on the resource, compared without regard to case. A key with no key spec is
-  skipped; a key spec that is not a string fails. Tiers follow NSA CSA PP-26-4956 (Immediate Actions
+  KeyMetadata or flat on the resource, compared without regard to case. A key with no key spec
+  fails ("No key spec reported"), and so does a key spec that is not a string. Tiers follow NSA CSA PP-26-4956 (Immediate Actions
   to Push Toward Post-Quantum, Dec 2026): PASS is post-quantum or hybrid PQ; INTERIM is CNSA 1.0
   classical; FAIL is anything weaker. Rule kms-key-spec-pqc-ready-interim reports the other tier.
 severity: HIGH

@@ -5,10 +5,11 @@ description: >-
   classical TLS 1.3 only (ELBSecurityPolicy-TLS13-1-3-2021-06, -TLS13-1-3-FIPS-2023-04,
   -TLS13-1-3-RFC9151-FIPS-2023-07) or strict RFC 9151 TLS 1.2
   (ELBSecurityPolicy-TLS13-1-2-RFC9151-FIPS-2023-07). Weaker policies pass here. HTTPS, TLS and SSL
-  listeners are graded, and so is a listener with a security policy but no protocol. Plain listeners
-  (HTTP, TCP, UDP), and listeners showing neither protocol nor policy, are skipped. Policy names
+  listeners are graded, and so is a listener with a security policy but no protocol or an
+  unrecognized protocol. Plain listeners (HTTP, TCP, UDP, TCP_UDP, GENEVE, QUIC, TCP_QUIC), and
+  listeners showing neither protocol nor policy, are skipped. Policy names
   match exactly. A Classic ELB HTTPS or SSL listener (nested Listener object, PolicyNames instead
-  of SslPolicy) is below the interim tier, so it passes here and fails elb-tls-policy-pq-hybrid;
+  of SslPolicy, even with an SslPolicy merged in) is below the interim tier, so it passes here and fails elb-tls-policy-pq-hybrid;
   Classic HTTP and TCP listeners are skipped. Tiers follow NSA CSA PP-26-4956 (Immediate Actions to Push Toward Post-Quantum, Dec
   2026): PASS is post-quantum or hybrid PQ; INTERIM is CNSA 1.0 classical; FAIL is anything weaker.
   Rule elb-tls-policy-pq-hybrid reports the other tier.

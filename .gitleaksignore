@@ -13,3 +13,5 @@ dd8332d00214a1b0ea28d5ce8e4648ba3cc00242:rules/aws/acm-cert-key-algorithm-pqc-in
 dd8332d00214a1b0ea28d5ce8e4648ba3cc00242:rules/aws/acm-cert-key-algorithm-pqc-interim/policy_test.rego:generic-api-key:54
 dd8332d00214a1b0ea28d5ce8e4648ba3cc00242:rules/aws/acm-cert-key-algorithm-pqc/policy_test.rego:generic-api-key:28
 dd8332d00214a1b0ea28d5ce8e4648ba3cc00242:rules/aws/acm-cert-key-algorithm-pqc/policy_test.rego:generic-api-key:32
+# False positive: ACM key_algorithm EC_prime256v1 in the commercial proof stack (later commits carry #gitleaks:allow).
+f1a0a8898aacaeb2e9db73c15b001158aa54d6d9:proof/commercial/main.tf:generic-api-key:493
