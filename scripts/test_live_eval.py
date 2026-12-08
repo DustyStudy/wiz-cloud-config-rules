@@ -1,5 +1,6 @@
 """Self-check for live_eval.py shape builders, with canned API responses. No AWS or OPA needed."""
 
+import json
 import os
 import sys
 import unittest
@@ -101,6 +102,34 @@ class ShapeTests(unittest.TestCase):
         srv = {"Arn": "s", "SecurityPolicyName": "TransferSecurityPolicy-2025-03"}
         t = {"list_servers": {"Servers": [{"ServerId": "s-1"}]}, "describe_server": {"Server": srv}}
         self.assertEqual(list(live_eval.capture_servers(fake({"transfer": t}), "r")), [("r", "server", "s", {"Server": srv})])
+
+    def test_bucket_location_eu_means_eu_west_1(self):
+        s3 = {
+            "list_buckets": {"Buckets": [{"Name": "old"}]},
+            "get_bucket_location": {"LocationConstraint": "EU"},
+            "get_bucket_policy": ApiError("NoSuchBucketPolicy"),
+            "get_bucket_encryption": ApiError("ServerSideEncryptionConfigurationNotFoundError"),
+            "get_bucket_logging": {},
+            "get_bucket_versioning": {},
+            "get_public_access_block": ApiError("NoSuchPublicAccessBlockConfiguration"),
+        }
+        got = list(live_eval.capture_buckets(fake({"s3": s3}), ["eu-west-1"]))
+        self.assertEqual([(x[0], x[2]) for x in got], [("eu-west-1", "old")])
+
+    def test_distribution_drops_origin_secrets(self):
+        summary = {
+            "Id": "E1", "ARN": "d1",
+            "ViewerCertificate": {"MinimumProtocolVersion": "TLSv1.2_2021"},
+            "Origins": {"Items": [{"CustomHeaders": {"Items": [{"HeaderName": "X-Origin-Verify", "HeaderValue": "s3cr3t"}]}}]},
+        }
+
+        class Cf(FakeClient):
+            def list_distributions(self, **_kwargs):
+                return {"DistributionList": {"Items": [summary], "IsTruncated": False}}
+
+        got = list(live_eval.capture_distributions(lambda _s, _r: Cf({}), "us-east-1"))
+        self.assertNotIn("s3cr3t", json.dumps(got))
+        self.assertEqual(got[0][3], {"Id": "E1", "ARN": "d1", "ViewerCertificate": {"MinimumProtocolVersion": "TLSv1.2_2021"}})
 
     def test_domains_from_both_apis(self):
         v1 = {"get_domain_names": {"items": [{"domainName": "a", "securityPolicy": "TLS_1_2"}]}}

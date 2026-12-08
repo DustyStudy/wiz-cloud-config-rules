@@ -11,7 +11,6 @@ output "resources" {
     rest_domains = [aws_api_gateway_domain_name.pq.domain_name, aws_api_gateway_domain_name.tls12.domain_name]
     http_domains = [aws_apigatewayv2_domain_name.tls12.domain_name]
     sgs          = [aws_security_group.ssh_wide.id, aws_security_group.ssh_private.id]
-    transfer     = aws_transfer_server.sftp[*].id
     bucket       = aws_s3_bucket.negative.id
     log_group    = aws_cloudwatch_log_group.no_kms.name
   }

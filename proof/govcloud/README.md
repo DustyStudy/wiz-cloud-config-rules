@@ -40,9 +40,9 @@ All three domain names use the RSA 2048 certificate and names under `example.com
   `ec2:RunInstances` unless `ec2:MetadataHttpTokens = required`, for every principal. The EC2
   declarative policy sets the account default to `required` (`http_tokens_enforced` is
   `no_preference`, so the declarative policy alone would not block it).
-- **Transfer Family server** (`enable_transfer`, default `false`): GovCloud rejected a `PUBLIC`
-  server ("Invalid server type: PUBLIC", 2026-12-07), and a VPC-type server needs
-  `ec2:CreateVpcEndpoint`, which the cost-guard SCP denies.
+- **Transfer Family server**: GovCloud rejected a `PUBLIC` server ("Invalid server type: PUBLIC",
+  2026-12-07), and a VPC-type server needs `ec2:CreateVpcEndpoint`, which the cost-guard SCP
+  denies. `proof/commercial` covers `transfer-ssh-policy-pq` instead.
 - **RDS**: slow to create and delete, and costly for a short run.
 - **CloudFront**: not offered in GovCloud.
 - Already covered by live resources, so not duplicated: S3 buckets, symmetric KMS keys (beyond the

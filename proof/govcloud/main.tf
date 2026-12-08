@@ -211,18 +211,8 @@ resource "aws_vpc_security_group_ingress_rule" "ssh_private" {
 }
 
 # --- Transfer Family: transfer-ssh-policy-pq ----------------------------------------------------
-
-resource "aws_transfer_server" "sftp" { # pass; no users, so no data path
-  count                  = var.enable_transfer ? 1 : 0
-  identity_provider_type = "SERVICE_MANAGED"
-  # Off by default (var.enable_transfer): GovCloud rejected PUBLIC on 2026-12-07, and a VPC-type
-  # server needs ec2:CreateVpcEndpoint, which the test org's cost-guard SCP denies. Kept for an
-  # account where VPC endpoints are allowed: switch to VPC with endpoint_details there.
-  endpoint_type        = "PUBLIC"
-  protocols            = ["SFTP"]
-  security_policy_name = "TransferSecurityPolicy-2025-03"
-  tags                 = { Name = "${local.name}-sftp" }
-}
+# Not here: GovCloud rejected a PUBLIC server (2026-12-07) and the cost-guard SCP denies the
+# ec2:CreateVpcEndpoint a VPC-type server needs. proof/commercial covers this rule.
 
 # --- S3: negative bucket for the s3-* fail paths -------------------------------------------------
 # Public access stays fully blocked; no versioning, no logging, SSE-S3, no TLS-deny policy.

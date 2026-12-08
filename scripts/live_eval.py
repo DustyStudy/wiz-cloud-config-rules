@@ -16,6 +16,9 @@ the item's nativeType and writes DIR/results.json and DIR/results.md.
 API Gateway domains are listed by both apigateway (REST shape) and apigatewayv2 (HTTP shape). A
 regional domain that both list appears twice in inputs.json and results.md, under different ids
 (the v1 ARN and the domain name). That grades both input shapes. Count a domain once.
+
+--out DIR may hold sensitive configuration (bucket policies, role trust policies, resource ARNs). Keep
+it outside the repository, or at least do not commit it.
 """
 
 import argparse
@@ -80,6 +83,7 @@ def capture_buckets(client, regions):
             region = b.get("BucketRegion") or (
                 s3.get_bucket_location(Bucket=name).get("LocationConstraint") or "us-east-1"
             )
+            region = {"EU": "eu-west-1"}.get(region, region)  # legacy GetBucketLocation value
             if region not in regions:
                 continue
             c = client("s3", region)
@@ -210,7 +214,10 @@ def capture_distributions(client, region):
     while True:  # ListDistributions nests Items and NextMarker under DistributionList
         dl = cf.list_distributions(**kwargs).get("DistributionList", {})
         for d in dl.get("Items", []):
-            yield "global", "distribution", d["ARN"], d
+            # Only what cloudfront-viewer-tls-policy-pq reads: Origins can carry CustomHeaders values
+            # (often an origin-verify shared secret) that must not reach inputs.json.
+            keep = {k: d[k] for k in ("Id", "ARN", "ViewerCertificate") if k in d}
+            yield "global", "distribution", d["ARN"], keep
         if not dl.get("IsTruncated"):
             return
         kwargs = {"Marker": dl["NextMarker"]}
