@@ -6,6 +6,12 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-07
+
+Upgrade: the Terraform module creates one rule per folder, so this release adds 10 rules to a
+tenant (set `exclude_rules` to leave any out). Classic ELB HTTPS and SSL listeners that
+`elb-tls-policy-pq-hybrid` skipped before now fail it.
+
 ### Added
 
 - Post-quantum (PQC) readiness rules, graded against NSA CSA PP-26-4956
@@ -220,7 +226,9 @@ uses [Semantic Versioning](https://semver.org/).
 - CI for Rego (OPA v1 and v0-compatible checks, tests with coverage) and
   Terraform 1.9.8 and 1.16.4, plus Gitleaks, Checkov, Trivy and zizmor.
 
-[Unreleased]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.3.1...v0.4.0
+[0.3.1]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/DustyStudy/wiz-cloud-config-rules/releases/tag/v0.1.0

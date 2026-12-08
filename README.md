@@ -148,7 +148,7 @@ provider "wiz" {
 }
 
 module "wiz_rules" {
-  source = "git::https://github.com/DustyStudy/wiz-cloud-config-rules.git//terraform?ref=v0.3.1"
+  source = "git::https://github.com/DustyStudy/wiz-cloud-config-rules.git//terraform?ref=v0.4.0"
 
   # Pilot on a few accounts first. Widening later may need a replace; see the README.
   # scope_account_ids = ["<wiz-cloud-account-id>"]
@@ -187,14 +187,14 @@ Each rule gets three tags: `source = wiz-cloud-config-rules`, `rule_id`, and
 
 ## Validation status
 
-**Latest results (v0.3.1 release, 2026-12-05)**
+**Latest results (v0.4.0 release, 2026-12-07)**
 
 | Check | Result |
 |---|---|
-| `./scripts/check-rules.sh` (fmt, `opa check` v1 and v0, tests, coverage, strict built-in errors) | pass, 276 tests (OPA 1.21.2) |
+| `./scripts/check-rules.sh` (fmt, `opa check` v1 and v0, tests, coverage, strict built-in errors) | pass, 433 tests across 23 rules (OPA 1.21.2) |
 | Lowest policy line coverage | 92.9% (96.4% counting the test file, as `opa test` reports it) |
-| `draft_rule.py` unit tests (Claude stubbed) | 32 pass |
-| `terraform fmt`, `validate`, `terraform test` on 1.9.8 and 1.16.4 (mocked provider) | 5 of 5 pass on each (v0.3.0 run, 2026-12-02; v0.3.1 changed no Terraform files) |
+| `scripts/` unit tests (`draft_rule.py` with Claude stubbed, `live_eval.py`) | 42 pass |
+| `terraform fmt`, `validate`, `terraform test` on 1.9.8 and 1.16.4 (mocked provider) | 5 of 5 pass on each |
 | Against real AWS GovCloud (US) configurations, read-only, plus a short-lived proof stack (2026-12-07, [details](docs/GOVCLOUD-LIVE-TEST.md)) | every result matched the expected one; ELB listeners, EC2 instances, RDS and Transfer servers have no live result |
 | Against a real Wiz tenant | not run |
 
