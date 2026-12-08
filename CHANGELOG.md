@@ -29,6 +29,11 @@ uses [Semantic Versioning](https://semver.org/).
   `Listener` object now always selects the Classic path. A merged input with a
   Classic HTTPS listener, no `PolicyNames` and a top-level PQ `SslPolicy`
   passed the base rule; it now fails it (the interim rule passes it).
+- `elb-tls-policy-pq-hybrid` and `elb-tls-policy-pq-hybrid-interim`: a nested
+  `Listener` object with a blank or missing `Protocol` no longer falls back to
+  a top-level `Protocol`. A merged input with top-level `HTTP`, a blank nested
+  protocol and `PolicyNames` was skipped; it is now graded as Classic (fails
+  the base rule, passes the interim rule).
 - `cloudfront-viewer-tls-policy-pq`: a `CloudFrontDefaultCertificate` that is
   present but not a boolean (such as the string `"true"`) now fails instead of
   counting as a custom certificate. The expected-configuration message now

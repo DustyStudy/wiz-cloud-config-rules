@@ -65,3 +65,10 @@ test_fail_message_policy if {
 test_fail_message_missing if {
 	wiz.currentConfiguration == "Distribution has no viewer security policy." with input as {}
 }
+
+# Dropping an accepted policy from the expected-configuration message must fail.
+test_expected_message_names_every_pq_policy if {
+	every p in wiz.pq_policies {
+		contains(wiz.expectedConfiguration, p)
+	}
+}

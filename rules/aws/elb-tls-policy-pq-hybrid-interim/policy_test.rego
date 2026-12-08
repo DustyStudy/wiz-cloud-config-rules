@@ -136,3 +136,8 @@ test_plain_protocols_skip if {
 test_nested_listener_ignores_merged_ssl_policy if {
 	wiz.result == "pass" with input as {"Listener": {"Protocol": "HTTPS", "LoadBalancerPort": 443}, "SslPolicy": "ELBSecurityPolicy-TLS13-1-3-2021-06"}
 }
+
+# A blank nested protocol stays missing; the merged top-level HTTP must not skip the Classic listener.
+test_classic_blank_nested_protocol_ignores_top_level if {
+	wiz.result == "pass" with input as {"Protocol": "HTTP", "Listener": {"Protocol": " "}, "PolicyNames": ["ELBSecurityPolicy-2016-08"]}
+}

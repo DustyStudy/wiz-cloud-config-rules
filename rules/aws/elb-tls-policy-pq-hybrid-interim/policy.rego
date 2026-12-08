@@ -55,12 +55,10 @@ norm(p) := trim_space(upper(p)) if {
 	is_string(p)
 } else := p
 
-# A listener's own protocol is the nested one; prefer it, with or without PolicyNames, so a merged
-# top-level value cannot hide it.
-protocol := p if {
-	is_object(nested)
-	p := norm(fieldd(nested, "Protocol", "protocol", ""))
-	p != ""
+# A nested Listener object owns the protocol, with or without PolicyNames; a blank or missing nested
+# protocol stays missing, so a merged top-level value can never stand in for it.
+protocol := norm(fieldd(nested, "Protocol", "protocol", "")) if {
+	is_object(field(input, "Listener", "listener"))
 } else := p if {
 	p := norm(fieldd(input, "Protocol", "protocol", ""))
 	p != ""
