@@ -107,7 +107,9 @@ falls back to classical key exchange, which is weaker than CNSA 1.0 on the
 client, the tier the advisory asks for first; prowler-pqc grades them the same
 way. For a strict reading, also require the `-interim` rule's CNSA 1.0 set or
 move to a `TLS13-1-3-*-PQ` policy. KMS and ACM values that a rule does not
-recognize fail. API Gateway edge-optimized domains grade as interim because the
+recognize fail, and so does a key or certificate that reports no key spec or
+key algorithm: the base rule fails it and the `-interim` rule passes it, so it
+is reported once. API Gateway edge-optimized domains grade as interim because the
 API Gateway docs list no PQ edge policy, even though the CloudFront
 distribution behind them may negotiate hybrid groups.
 
@@ -178,7 +180,11 @@ Each rule gets three tags: `source = wiz-cloud-config-rules`, `rule_id`, and
    `DBInstance`, `volume`, `logGroup`)
    follow public examples; put any correction in `native_type_overrides`.
 2. Run each rule's built-in test against one real resource and compare field
-   names. Rules accept AWS API PascalCase and lowerCamel keys.
+   names. Rules accept AWS API PascalCase and lowerCamel keys. If one object
+   carries the same field in both spellings with different values, the
+   PascalCase value is used when it is not null. A passing PascalCase value
+   therefore hides a failing lowerCamel one. No AWS API returns both; if a Wiz
+   input does, pass one spelling per object.
 3. Apply with `scope_account_ids` set to one account. The provider marks
    this argument Optional and Computed, so deleting it later may keep the
    pilot scope in state. After widening, check the rule's scope in Wiz; if it

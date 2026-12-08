@@ -40,8 +40,12 @@ test_null_pascal_falls_back_to_camel if {
 	wiz.result == "fail" with input as {"Certificate": {"KeyAlgorithm": null, "keyAlgorithm": "RSA-2048"}}
 }
 
-test_algorithm_missing_skips if {
-	wiz.result == "skip" with input as {"Certificate": {"Type": "IMPORTED"}}
+test_algorithm_missing_fails if {
+	wiz.result == "fail" with input as {"Certificate": {"Type": "IMPORTED"}}
+}
+
+test_algorithm_missing_message if {
+	startswith(wiz.currentConfiguration, "No key algorithm reported") with input as {"Certificate": {"Type": "IMPORTED"}}
 }
 
 test_non_string_algorithm if {

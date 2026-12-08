@@ -36,19 +36,29 @@ config := fieldd(distribution, "DistributionConfig", "distributionConfig", distr
 viewer := fieldd(config, "ViewerCertificate", "viewerCertificate", {})
 
 # The default *.cloudfront.net certificate always uses TLSv1, whatever the field says.
-default_certificate if fieldd(viewer, "CloudFrontDefaultCertificate", "cloudFrontDefaultCertificate", false) == true
+default_flag := fieldd(viewer, "CloudFrontDefaultCertificate", "cloudFrontDefaultCertificate", false)
+
+default_certificate if default_flag == true
+
+# A present flag that is not a boolean (such as the string "true") cannot rule out the default certificate.
+bad_default_flag if not is_boolean(default_flag)
 
 minimum := fieldd(viewer, "MinimumProtocolVersion", "minimumProtocolVersion", "")
 
 default result := "pass"
 
 result := "fail" if {
+	bad_default_flag
+} else := "fail" if {
 	default_certificate
 } else := "fail" if {
 	not minimum in pq_policies
 }
 
-currentConfiguration := "Distribution uses the default CloudFront certificate, which allows TLS 1.0 (NSA CSA PP-26-4956, section 2)." if {
+currentConfiguration := sprintf("ViewerCertificate CloudFrontDefaultCertificate %v is not a boolean, so the default certificate cannot be ruled out.", [default_flag]) if {
+	result == "fail"
+	bad_default_flag
+} else := "Distribution uses the default CloudFront certificate, which allows TLS 1.0 (NSA CSA PP-26-4956, section 2)." if {
 	result == "fail"
 	default_certificate
 } else := sprintf("Viewer security policy %v allows TLS below 1.2 (NSA CSA PP-26-4956, section 2).", [minimum]) if {
@@ -58,4 +68,4 @@ currentConfiguration := "Distribution uses the default CloudFront certificate, w
 	result == "fail"
 }
 
-expectedConfiguration := "Distribution uses a custom certificate with viewer security policy TLSv1.2_2021 or later, such as TLSv1.2_2025 or TLSv1.3_2025."
+expectedConfiguration := "Distribution uses a custom certificate with a TLS 1.2+ viewer security policy: TLSv1.2_2018, TLSv1.2_2019, TLSv1.2_2021, TLSv1.2_2025 or TLSv1.3_2025."
