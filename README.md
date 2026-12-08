@@ -148,7 +148,7 @@ provider "wiz" {
 }
 
 module "wiz_rules" {
-  source = "git::https://github.com/DustyStudy/wiz-cloud-config-rules.git//terraform?ref=v0.3.1"
+  source = "git::https://github.com/DustyStudy/wiz-cloud-config-rules.git//terraform?ref=v0.4.0"
 
   # Pilot on a few accounts first. Widening later may need a replace; see the README.
   # scope_account_ids = ["<wiz-cloud-account-id>"]
@@ -187,14 +187,14 @@ Each rule gets three tags: `source = wiz-cloud-config-rules`, `rule_id`, and
 
 ## Validation status
 
-**Latest results (v0.3.1 release, 2026-12-05)**
+**Latest results (v0.4.0 release, 2026-12-07)**
 
 | Check | Result |
 |---|---|
-| `./scripts/check-rules.sh` (fmt, `opa check` v1 and v0, tests, coverage, strict built-in errors) | pass, 276 tests (OPA 1.21.2) |
+| `./scripts/check-rules.sh` (fmt, `opa check` v1 and v0, tests, coverage, strict built-in errors) | pass, 433 tests across 23 rules (OPA 1.21.2) |
 | Lowest policy line coverage | 92.9% (96.4% counting the test file, as `opa test` reports it) |
-| `draft_rule.py` unit tests (Claude stubbed) | 32 pass |
-| `terraform fmt`, `validate`, `terraform test` on 1.9.8 and 1.16.4 (mocked provider) | 5 of 5 pass on each (v0.3.0 run, 2026-12-02; v0.3.1 changed no Terraform files) |
+| `scripts/` unit tests (`draft_rule.py` with Claude stubbed, `live_eval.py`) | 42 pass |
+| `terraform fmt`, `validate`, `terraform test` on 1.9.8 and 1.16.4 (mocked provider) | 5 of 5 pass on each |
 | Against real AWS GovCloud (US) configurations, read-only, plus a short-lived proof stack (2026-12-07, [details](docs/GOVCLOUD-LIVE-TEST.md)) | every result matched the expected one; ELB listeners, EC2 instances, RDS and Transfer servers have no live result |
 | Against a real Wiz tenant | not run |
 
@@ -335,8 +335,9 @@ python scripts/draft_rule.py eval --rules ../held-out/rules --runs 3 --save ../h
   | `claude-opus-5-5` | $20.00 | $1.28 |
   | `claude-haiku-5-5` | $0.50 | $0.032 |
 
-  `eval` sends one request per rule per run, so 13 rules with `--runs 3` on
-  `claude-opus-5-5` can cost up to 39 x $1.28 = $49.92 in output.
+  `eval` sends one request per rule per run, so the 23 rules here with
+  `--runs 3` on `claude-opus-5-5` can cost up to 69 x $1.28 = $88.32 in
+  output.
 
 - `draft` writes `policy.rego` only when every behavior test (a test of
   `result`) passes and the draft passes `opa check` in strict and
@@ -357,11 +358,12 @@ python scripts/draft_rule.py eval --rules ../held-out/rules --runs 3 --save ../h
   `currentConfiguration` (wording), and counts `missed`: behavior tests that
   expect `fail` where the draft did not. It exits 2 if any rule could not be
   scored, for example after an API error or a refusal.
-- The eval covers the 13 rules here, and this repository is public, so a model
+- The eval covers every rule under `rules/aws`, and this repository is public, so a model
   may have seen these policies and their tests. Treat its score as an upper
   bound, not as a measure of how well Claude drafts a new rule.
 - The prompt and the rule descriptions were revised after a first eval, so
-  scores on these 13 rules are no longer a blind measure; confirm on new rules.
+  scores on the 13 rules from before v0.4.0 are no longer a blind measure;
+  confirm on new rules.
 - The prompt changed again: it now lets a draft import
   `future.keywords.contains` and `future.keywords.every` when it uses them
   (before, only `if` and `in`, so a draft using `every` or `contains` could

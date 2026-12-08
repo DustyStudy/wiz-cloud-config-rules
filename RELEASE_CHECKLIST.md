@@ -1,3 +1,26 @@
+# Release checklist: v0.4.0 (minor)
+
+Minor release from `main` at `af8c860` (squash of PR
+[#26](https://github.com/DustyStudy/wiz-cloud-config-rules/pull/26)). Scope: the `[0.4.0]`
+section of `CHANGELOG.md`: ten PQC readiness rules (PR
+[#25](https://github.com/DustyStudy/wiz-cloud-config-rules/pull/25)) and the GovCloud live test
+with its fixes (PR #26). The module now creates 23 rules instead of 13, and Classic ELB
+HTTPS/SSL listeners that the ELB PQC rule skipped now fail it.
+
+Status: PASS, FAIL, OPEN (not yet run), BLOCKED (needs the owner).
+
+| # | Criterion | Status | Evidence |
+|---|---|---|---|
+| 1 | Rego gate (`scripts/check-rules.sh`: fmt, check in both modes, tests, 90% coverage floor, strict built-in errors, allow-list sync) | PASS | Fresh clone of `af8c860` in WSL, OPA 1.21.2: rc 0 |
+| 2 | `opa test` per rule | PASS | 433 pass across 23 rules (276 at v0.3.1) |
+| 3 | README coverage claim | PASS | Lowest policy 92.9%, 96.4% with tests |
+| 4 | `python3 -m unittest discover -s scripts` | PASS | 42 pass |
+| 5 | Terraform 1.9.8 and 1.16.4: `fmt -check -recursive`, module and example `init`/`validate`, `terraform test` | PASS | 5 of 5 on each; the test asserts one rule per `rules/aws/*/rule.yaml`, so 23 |
+| 6 | CI, Security Scan and CodeQL on the release PR head | PASS | 11 of 11 checks on PR 27: Rego, Terraform 1.9.8 and 1.16.4, Gitleaks, Checkov, Trivy (x2), zizmor, CodeQL (x3) |
+| 7 | Independent review | PASS | PR 25: Codex review and confirmation pass. PR 26: Opus review (Codex usage-limited), 5 low findings fixed. Release diff `v0.3.1...release/v0.4.0`: fresh Opus review, no blocking defects; stale eval cost and rule counts in README and changelog nits fixed. Not checked: Wiz limits on rule name and description length |
+| 8 | Live run against real AWS configurations | PASS | GovCloud (US) test organization, 2026-12-07: 194 + 148 rule results, all as expected ([docs/GOVCLOUD-LIVE-TEST.md](docs/GOVCLOUD-LIVE-TEST.md)) |
+| 9 | Live check in a Wiz tenant (L1, L2) | BLOCKED | No tenant access, as for v0.3.0 and v0.3.1 |
+
 # Release checklist: v0.3.1 (patch)
 
 Patch release for findings F10 and F2, from `main` at `56659b3` (squash of
