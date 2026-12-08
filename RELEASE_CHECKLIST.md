@@ -1,3 +1,46 @@
+# Release checklist: v0.4.1 (patch)
+
+Patch release from `main` at `2a9dcaf` (squash of PR
+[#28](https://github.com/DustyStudy/wiz-cloud-config-rules/pull/28), on top of PR
+[#29](https://github.com/DustyStudy/wiz-cloud-config-rules/pull/29) at `0e2a67c`). Scope: the
+`[0.4.1]` section of `CHANGELOG.md`: review fixes to the PQC rules (missing KMS/ACM spec fails,
+ELB protocol handling, CloudFront default-certificate flag, API Gateway domain configurations),
+`live_eval.py` fixes, and the commercial live test. Still 23 rules; no Terraform module change.
+
+Status: PASS, FAIL, OPEN (not yet run), BLOCKED (needs the owner).
+
+| # | Criterion | Status | Evidence |
+|---|---|---|---|
+| 1 | Rego gate (`scripts/check-rules.sh`: fmt, check in both modes, tests, 90% coverage floor, strict built-in errors, allow-list sync) | PASS | Fresh clone of `2a9dcaf` in WSL, OPA 1.21.2: rc 0 |
+| 2 | `opa test` per rule | PASS | 454 pass across 23 rules (433 at v0.4.0) |
+| 3 | README coverage claim | PASS | Lowest policy 92.9% (`ebs-volume-encrypted`), 96.4% with tests |
+| 4 | `python3 -m unittest discover -s scripts` | PASS | 46 pass (42 at v0.4.0) |
+| 5 | Terraform 1.9.8 and 1.16.4: `fmt -check -recursive`, module and example `init`/`validate`, `terraform test` | PASS | fmt clean, module and `examples/basic` valid, 5 of 5 on each |
+| 6 | CI, Security Scan and CodeQL on the release PR head | OPEN | Main at `0e2a67c` and `2a9dcaf`: CI and Security Scan (Gitleaks included) green, no `.gitleaksignore` change needed |
+| 7 | Independent review | PASS | See review record below |
+| 8 | Live run against real AWS configurations | PASS | Commercial account, 2026-12-07: 74 of 74 results as expected, stack destroyed and verified gone ([docs/COMMERCIAL-LIVE-TEST.md](docs/COMMERCIAL-LIVE-TEST.md)); GovCloud run from v0.4.0 ([docs/GOVCLOUD-LIVE-TEST.md](docs/GOVCLOUD-LIVE-TEST.md)) |
+| 9 | Live check in a Wiz tenant (L1, L2) | BLOCKED | No tenant access, as for v0.4.0 |
+| 10 | Merge the release PR, tag `v0.4.1`, GitHub release | OPEN | needs owner approval |
+| 11 | Profile/portfolio update for v0.4.1 | OPEN | after the release |
+
+Review record:
+
+- Opus reviewer: `kms-key-spec-pqc-ready` and `acm-cert-key-algorithm-pqc` skipped a key or
+  certificate with no key spec or algorithm; now fails the base rule (PR 29).
+- Codex release review of `v0.3.1..v0.4.0` plus PRs 28 and 29: 10 findings, 8 fixed (CloudFront
+  capture kept origin custom header secrets; ELB unknown protocol skipped; Classic nested
+  `Listener` merged with a top-level `SslPolicy`; CloudFront non-boolean default-certificate flag;
+  API Gateway malformed `DomainNameConfigurations`; `GetBucketLocation` `EU`; dead `PUBLIC`
+  Transfer option in `proof/govcloud`; CloudFront expected-configuration message), 2 rejected
+  (Transfer null protocol member and `cn-*` CloudFront override: unreachable).
+- Codex confirmation pass: blank nested ELB protocol no longer falls back to the top-level one
+  (fixed), regression test added for the CloudFront message; 2 overruled (explicit null
+  default-certificate flag and null `DomainNameConfigurations`: null counts as absent across the
+  repository, and AWS never returns null there).
+- Low edges decided: ELB nested protocol fixed; `field()` casing precedence documented in the
+  README; API Gateway double grading (each domain listed by both `apigateway` and
+  `apigatewayv2`) documented in [docs/GOVCLOUD-LIVE-TEST.md](docs/GOVCLOUD-LIVE-TEST.md).
+
 # Release checklist: v0.4.0 (minor)
 
 Minor release from `main` at `af8c860` (squash of PR

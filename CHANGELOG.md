@@ -6,6 +6,19 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-07
+
+Upgrade: no rule is added or removed. Missing KMS key specs and ACM key algorithms now fail the
+base PQC rules instead of skipping, and some ELB, CloudFront and API Gateway inputs that were
+skipped or passed before are now graded (see Fixed).
+
+### Added
+
+- Commercial live test: a short-lived proof stack (`proof/commercial`) with ALB, NLB and
+  Classic ELB listeners, EC2 instances, RDS, Transfer servers and CloudFront; 74 of 74
+  results as expected, stack destroyed
+  ([docs/COMMERCIAL-LIVE-TEST.md](docs/COMMERCIAL-LIVE-TEST.md)).
+
 ### Changed
 
 - `kms-key-spec-pqc-ready` and `acm-cert-key-algorithm-pqc` now fail a key or
@@ -42,6 +55,11 @@ uses [Semantic Versioning](https://semver.org/).
   `DomainNameConfigurations` that is not an array of objects now fails the
   base rule (the interim rule passes it), so a valid top-level
   `SecurityPolicy` no longer masks it.
+- `scripts/live_eval.py`: CloudFront capture keeps only `Id`, `ARN` and
+  `ViewerCertificate`, so origin custom header values (such as origin-verify
+  secrets) never reach the output; `GetBucketLocation` `EU` maps to `eu-west-1`.
+- `proof/govcloud`: removed the Transfer server option (GovCloud rejects a
+  `PUBLIC` endpoint); `proof/commercial` covers `transfer-ssh-policy-pq`.
 
 ### Known limits
 
@@ -275,7 +293,8 @@ updates (`iam-github-oidc-trust-pinned`, `sg-no-public-management-ports`,
 - CI for Rego (OPA v1 and v0-compatible checks, tests with coverage) and
   Terraform 1.9.8 and 1.16.4, plus Gitleaks, Checkov, Trivy and zizmor.
 
-[Unreleased]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/DustyStudy/wiz-cloud-config-rules/compare/v0.2.0...v0.3.0

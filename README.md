@@ -23,12 +23,14 @@ the included Terraform module.
   scope is skipped. Policy documents are parsed whether Wiz hands them over as an
   object, a JSON string or a URL-encoded string. No rule hard-codes the
   `arn:aws:` partition, so the same rules work in GovCloud.
-- **Result:** 433 `opa test` cases across 23 rules, each policy at 92% line
+- **Result:** 454 `opa test` cases across 23 rules, each policy at 92% line
   coverage or higher (96% counting the test files, as `opa test` reports it),
   checked in OPA v1 and v0-compatible modes. Run against real configurations
   in an AWS GovCloud (US) test organization, every result matched the
   expected one; the run found one rule bug, now fixed
-  ([GovCloud live test](docs/GOVCLOUD-LIVE-TEST.md)). Five
+  ([GovCloud live test](docs/GOVCLOUD-LIVE-TEST.md)); a commercial proof stack
+  covered load balancers, EC2, RDS, Transfer and CloudFront with the same
+  outcome ([commercial live test](docs/COMMERCIAL-LIVE-TEST.md)). Five
   `terraform test` runs prove the module's wiring on Terraform 1.9.8 and
   1.16.4 with a mocked Wiz provider.
 
@@ -150,7 +152,7 @@ provider "wiz" {
 }
 
 module "wiz_rules" {
-  source = "git::https://github.com/DustyStudy/wiz-cloud-config-rules.git//terraform?ref=v0.4.0"
+  source = "git::https://github.com/DustyStudy/wiz-cloud-config-rules.git//terraform?ref=v0.4.1"
 
   # Pilot on a few accounts first. Widening later may need a replace; see the README.
   # scope_account_ids = ["<wiz-cloud-account-id>"]
@@ -193,16 +195,16 @@ Each rule gets three tags: `source = wiz-cloud-config-rules`, `rule_id`, and
 
 ## Validation status
 
-**Latest results (v0.4.0 release, 2026-12-07)**
+**Latest results (v0.4.1 release, 2026-12-07)**
 
 | Check | Result |
 |---|---|
-| `./scripts/check-rules.sh` (fmt, `opa check` v1 and v0, tests, coverage, strict built-in errors) | pass, 433 tests across 23 rules (OPA 1.21.2) |
+| `./scripts/check-rules.sh` (fmt, `opa check` v1 and v0, tests, coverage, strict built-in errors) | pass, 454 tests across 23 rules (OPA 1.21.2) |
 | Lowest policy line coverage | 92.9% (96.4% counting the test file, as `opa test` reports it) |
-| `scripts/` unit tests (`draft_rule.py` with Claude stubbed, `live_eval.py`) | 42 pass |
+| `scripts/` unit tests (`draft_rule.py` with Claude stubbed, `live_eval.py`) | 46 pass |
 | `terraform fmt`, `validate`, `terraform test` on 1.9.8 and 1.16.4 (mocked provider) | 5 of 5 pass on each |
 | Against real AWS GovCloud (US) configurations, read-only, plus a short-lived proof stack (2026-12-07, [details](docs/GOVCLOUD-LIVE-TEST.md)) | every result matched the expected one |
-| Against a short-lived proof stack in a commercial account (2026-12-07, [details](docs/COMMERCIAL-LIVE-TEST.md)): ALB, NLB and Classic ELB listeners, EC2 instances, RDS, Transfer servers, CloudFront | every result matched the expected one; no CloudFront pass case or ML-KEM key (see details) |
+| Against a short-lived proof stack in a commercial account (2026-12-07, [details](docs/COMMERCIAL-LIVE-TEST.md)): ALB, NLB and Classic ELB listeners, EC2 instances, RDS, Transfer servers, CloudFront | 74 of 74 results matched the expected one, stack destroyed; no CloudFront pass case or ML-KEM key (see details) |
 | Against a real Wiz tenant | not run |
 
 Evidence and the review findings fixed in this release are in
