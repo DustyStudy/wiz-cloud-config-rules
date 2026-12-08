@@ -5,8 +5,8 @@ description: >-
   or 4096, or EC secp384r1 or secp521r1. ACM has no post-quantum key algorithm yet, so every such
   certificate fails; treat this as the migration inventory. Certificates below CNSA 1.0 pass here.
   The key algorithm is read nested under Certificate or flat on the resource, in either AWS spelling
-  (RSA_2048 or RSA-2048), compared without regard to case. A certificate with no key algorithm is
-  skipped; one that is not a string fails. Tiers follow NSA CSA PP-26-4956 (Immediate Actions to
+  (RSA_2048 or RSA-2048), compared without regard to case. A certificate with no key algorithm,
+  or one that is not a string, passes here; acm-cert-key-algorithm-pqc fails it. Tiers follow NSA CSA PP-26-4956 (Immediate Actions to
   Push Toward Post-Quantum, Dec 2026): PASS is post-quantum or hybrid PQ; INTERIM is CNSA 1.0
   classical; FAIL is anything weaker. Rule acm-cert-key-algorithm-pqc reports the other tier.
 severity: MEDIUM

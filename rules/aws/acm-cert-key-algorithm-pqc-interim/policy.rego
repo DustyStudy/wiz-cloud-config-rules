@@ -41,7 +41,7 @@ cnsa1_algorithms := {
 	"EC_SECP521R1",
 }
 
-tier := "skip" if {
+tier := "missing" if {
 	algorithm == ""
 } else := "fail" if {
 	not is_string(algorithm)
@@ -51,9 +51,8 @@ tier := "skip" if {
 
 default result := "pass"
 
-result := "skip" if {
-	tier == "skip"
-} else := "fail" if {
+# Only the interim tier fails here; missing and fail-tier algorithms are reported by acm-cert-key-algorithm-pqc.
+result := "fail" if {
 	tier == "interim"
 }
 

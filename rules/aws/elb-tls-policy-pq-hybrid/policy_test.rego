@@ -115,3 +115,8 @@ test_classic_no_protocol_fails if {
 test_classic_nested_protocol_wins if {
 	wiz.result == "fail" with input as {"Protocol": "HTTP", "Listener": {"Protocol": "HTTPS"}, "PolicyNames": ["ELBSecurityPolicy-2016-08"]}
 }
+
+# The nested protocol wins without PolicyNames too, so a merged HTTPS listener is graded, not skipped.
+test_nested_https_without_policy_names_graded if {
+	wiz.result == "fail" with input as {"Protocol": "HTTP", "Listener": {"Protocol": "HTTPS"}}
+}

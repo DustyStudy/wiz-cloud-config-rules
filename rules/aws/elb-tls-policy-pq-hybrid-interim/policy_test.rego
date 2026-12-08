@@ -108,3 +108,8 @@ test_classic_no_protocol_not_skipped if {
 test_classic_nested_protocol_wins if {
 	wiz.result != "skip" with input as {"Protocol": "HTTP", "Listener": {"Protocol": "HTTPS"}, "PolicyNames": ["ELBSecurityPolicy-2016-08"]}
 }
+
+# The nested protocol wins without PolicyNames too; no policy is the fail tier, which passes here.
+test_nested_https_without_policy_names_graded if {
+	wiz.result == "pass" with input as {"Protocol": "HTTP", "Listener": {"Protocol": "HTTPS"}}
+}

@@ -41,7 +41,7 @@ cnsa1_algorithms := {
 	"EC_SECP521R1",
 }
 
-tier := "skip" if {
+tier := "missing" if {
 	algorithm == ""
 } else := "fail" if {
 	not is_string(algorithm)
@@ -51,12 +51,15 @@ tier := "skip" if {
 
 default result := "pass"
 
-result := "skip" if {
-	tier == "skip"
-} else := "fail" if {
-	tier == "fail"
+# Fail closed: a certificate with no reported key algorithm cannot be shown to meet CNSA 1.0.
+result := "fail" if {
+	tier in {"missing", "fail"}
 }
 
-currentConfiguration := sprintf("Certificate key algorithm %v is below CNSA 1.0 (NSA CSA PP-26-4956, sections 3-4).", [algorithm]) if result == "fail"
+currentConfiguration := "No key algorithm reported (KeyAlgorithm is empty), so the certificate cannot be shown to meet CNSA 1.0 (NSA CSA PP-26-4956, sections 3-4)." if {
+	tier == "missing"
+} else := sprintf("Certificate key algorithm %v is below CNSA 1.0 (NSA CSA PP-26-4956, sections 3-4).", [algorithm]) if {
+	result == "fail"
+}
 
 expectedConfiguration := "Certificate key is at least CNSA 1.0: RSA 3072 or 4096, or EC secp384r1 or secp521r1."

@@ -58,7 +58,7 @@ pass_specs := {
 	"ML_KEM_1024",
 }
 
-tier := "skip" if {
+tier := "missing" if {
 	raw == ""
 } else := "fail" if {
 	not is_string(raw)
@@ -70,12 +70,15 @@ tier := "skip" if {
 
 default result := "pass"
 
-result := "skip" if {
-	tier == "skip"
-} else := "fail" if {
-	tier == "fail"
+# Fail closed: a key with no reported spec cannot be shown to be approved.
+result := "fail" if {
+	tier in {"missing", "fail"}
 }
 
-currentConfiguration := sprintf("Key spec %v is not approved in CNSA 1.0 or CNSA 2.0 (NSA CSA PP-26-4956, section 1).", [raw]) if result == "fail"
+currentConfiguration := "No key spec reported (KeySpec and CustomerMasterKeySpec are empty), so the key cannot be shown to be CNSA 1.0 or CNSA 2.0 (NSA CSA PP-26-4956, section 1)." if {
+	tier == "missing"
+} else := sprintf("Key spec %v is not approved in CNSA 1.0 or CNSA 2.0 (NSA CSA PP-26-4956, section 1).", [raw]) if {
+	result == "fail"
+}
 
 expectedConfiguration := "Key spec is post-quantum (ML_DSA_*, ML_KEM_*), symmetric or HMAC, or at least CNSA 1.0 (RSA_3072, RSA_4096, ECC_NIST_P384, ECC_NIST_P521)."

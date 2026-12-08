@@ -5,7 +5,7 @@ description: >-
   RSA_4096, ECC_NIST_P384 or ECC_NIST_P521. These are acceptable for now but not post-quantum. Keys
   below CNSA 1.0 pass here. The key spec is read from KeySpec, or the older CustomerMasterKeySpec,
   nested under KeyMetadata or flat on the resource, compared without regard to case. A key with no
-  key spec is skipped; a key spec that is not a string fails. Tiers follow NSA CSA PP-26-4956
+  key spec, or a key spec that is not a string, passes here; kms-key-spec-pqc-ready fails it. Tiers follow NSA CSA PP-26-4956
   (Immediate Actions to Push Toward Post-Quantum, Dec 2026): PASS is post-quantum or hybrid PQ;
   INTERIM is CNSA 1.0 classical; FAIL is anything weaker. Rule kms-key-spec-pqc-ready reports the
   other tier.

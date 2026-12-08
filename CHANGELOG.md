@@ -6,6 +6,29 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `kms-key-spec-pqc-ready` and `acm-cert-key-algorithm-pqc` now fail a key or
+  certificate that reports no key spec or key algorithm ("No key spec
+  reported", "No key algorithm reported") instead of skipping it.
+  `kms-key-spec-pqc-ready-interim` and `acm-cert-key-algorithm-pqc-interim`
+  now pass it, so the base rule reports it once. A value that is not a string
+  still fails the base rule.
+
+### Fixed
+
+- `elb-tls-policy-pq-hybrid` and `elb-tls-policy-pq-hybrid-interim`: a nested
+  `Listener.Protocol` now wins over a top-level `Protocol` whether or not
+  `PolicyNames` is present. A merged input with top-level `HTTP` and a nested
+  `HTTPS` listener but no `PolicyNames` was skipped; it is now graded.
+
+### Known limits
+
+- When one object carries a field in both PascalCase and lowerCamel with
+  different values, the rules use the PascalCase value if it is not null, so a
+  passing PascalCase value hides a failing lowerCamel one. No AWS API returns
+  both; documented in the README.
+
 ## [0.4.0] - 2026-12-07
 
 Upgrade: the Terraform module creates one rule per folder, so this release adds 10 rules to a

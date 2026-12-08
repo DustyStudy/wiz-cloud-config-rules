@@ -44,8 +44,12 @@ test_null_pascal_falls_back_to_camel if {
 	wiz.result == "pass" with input as {"KeyMetadata": {"KeySpec": null, "keySpec": "ECC_NIST_P384"}}
 }
 
-test_spec_missing_skips if {
-	wiz.result == "skip" with input as {"KeyMetadata": {"KeyManager": "CUSTOMER"}}
+test_spec_missing_fails if {
+	wiz.result == "fail" with input as {"KeyMetadata": {"KeyManager": "CUSTOMER"}}
+}
+
+test_spec_missing_message if {
+	startswith(wiz.currentConfiguration, "No key spec reported") with input as {"KeyMetadata": {"KeyManager": "CUSTOMER"}}
 }
 
 test_non_string_spec if {
