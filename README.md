@@ -335,8 +335,9 @@ python scripts/draft_rule.py eval --rules ../held-out/rules --runs 3 --save ../h
   | `claude-opus-5-5` | $20.00 | $1.28 |
   | `claude-haiku-5-5` | $0.50 | $0.032 |
 
-  `eval` sends one request per rule per run, so 13 rules with `--runs 3` on
-  `claude-opus-5-5` can cost up to 39 x $1.28 = $49.92 in output.
+  `eval` sends one request per rule per run, so the 23 rules here with
+  `--runs 3` on `claude-opus-5-5` can cost up to 69 x $1.28 = $88.32 in
+  output.
 
 - `draft` writes `policy.rego` only when every behavior test (a test of
   `result`) passes and the draft passes `opa check` in strict and
@@ -357,11 +358,12 @@ python scripts/draft_rule.py eval --rules ../held-out/rules --runs 3 --save ../h
   `currentConfiguration` (wording), and counts `missed`: behavior tests that
   expect `fail` where the draft did not. It exits 2 if any rule could not be
   scored, for example after an API error or a refusal.
-- The eval covers the 13 rules here, and this repository is public, so a model
+- The eval covers every rule under `rules/aws`, and this repository is public, so a model
   may have seen these policies and their tests. Treat its score as an upper
   bound, not as a measure of how well Claude drafts a new rule.
 - The prompt and the rule descriptions were revised after a first eval, so
-  scores on these 13 rules are no longer a blind measure; confirm on new rules.
+  scores on the 13 rules from before v0.4.0 are no longer a blind measure;
+  confirm on new rules.
 - The prompt changed again: it now lets a draft import
   `future.keywords.contains` and `future.keywords.every` when it uses them
   (before, only `if` and `in`, so a draft using `every` or `contains` could

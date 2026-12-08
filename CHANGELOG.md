@@ -10,7 +10,10 @@ uses [Semantic Versioning](https://semver.org/).
 
 Upgrade: the Terraform module creates one rule per folder, so this release adds 10 rules to a
 tenant (set `exclude_rules` to leave any out). Classic ELB HTTPS and SSL listeners that
-`elb-tls-policy-pq-hybrid` skipped before now fail it.
+`elb-tls-policy-pq-hybrid` skipped before now fail it, and `elb-tls-policy-pq-hybrid-interim`
+now passes them instead of skipping them. Existing rules get in-place description and message
+updates (`iam-github-oidc-trust-pinned`, `sg-no-public-management-ports`,
+`cloudtrail-integrity`, `s3-server-access-logging`); their logic did not change.
 
 ### Added
 
@@ -49,6 +52,8 @@ tenant (set `exclude_rules` to leave any out). Classic ELB HTTPS and SSL listene
 
 ### Changed
 
+- `iam-github-oidc-trust-pinned`: the description says GitHub's immutable-ID
+  subject form (`repo:OWNER@ID/REPO@ID`) is accepted; tests now pin it.
 - `rule.yaml` notes from the GovCloud run: access-log sink buckets fail
   `s3-server-access-logging` by design; HTTP and WebSocket API domains cannot
   set a PQ policy; GovCloud API Gateway refused the non-FIPS PQ policy and

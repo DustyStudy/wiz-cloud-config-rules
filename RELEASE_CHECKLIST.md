@@ -16,8 +16,8 @@ Status: PASS, FAIL, OPEN (not yet run), BLOCKED (needs the owner).
 | 3 | README coverage claim | PASS | Lowest policy 92.9%, 96.4% with tests |
 | 4 | `python3 -m unittest discover -s scripts` | PASS | 42 pass |
 | 5 | Terraform 1.9.8 and 1.16.4: `fmt -check -recursive`, module and example `init`/`validate`, `terraform test` | PASS | 5 of 5 on each; the test asserts one rule per `rules/aws/*/rule.yaml`, so 23 |
-| 6 | CI, Security Scan and CodeQL on the release PR head | OPEN | |
-| 7 | Independent review | OPEN | PR 25: Codex review and confirmation pass. PR 26: Opus review (Codex usage-limited), 5 low findings fixed. Release diff: see below |
+| 6 | CI, Security Scan and CodeQL on the release PR head | PASS | 11 of 11 checks on PR 27: Rego, Terraform 1.9.8 and 1.16.4, Gitleaks, Checkov, Trivy (x2), zizmor, CodeQL (x3) |
+| 7 | Independent review | PASS | PR 25: Codex review and confirmation pass. PR 26: Opus review (Codex usage-limited), 5 low findings fixed. Release diff `v0.3.1...release/v0.4.0`: fresh Opus review, no blocking defects; stale eval cost and rule counts in README and changelog nits fixed. Not checked: Wiz limits on rule name and description length |
 | 8 | Live run against real AWS configurations | PASS | GovCloud (US) test organization, 2026-12-07: 194 + 148 rule results, all as expected ([docs/GOVCLOUD-LIVE-TEST.md](docs/GOVCLOUD-LIVE-TEST.md)) |
 | 9 | Live check in a Wiz tenant (L1, L2) | BLOCKED | No tenant access, as for v0.3.0 and v0.3.1 |
 
