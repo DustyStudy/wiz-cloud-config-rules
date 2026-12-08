@@ -195,7 +195,8 @@ Each rule gets three tags: `source = wiz-cloud-config-rules`, `rule_id`, and
 | Lowest policy line coverage | 92.9% (96.4% counting the test file, as `opa test` reports it) |
 | `scripts/` unit tests (`draft_rule.py` with Claude stubbed, `live_eval.py`) | 42 pass |
 | `terraform fmt`, `validate`, `terraform test` on 1.9.8 and 1.16.4 (mocked provider) | 5 of 5 pass on each |
-| Against real AWS GovCloud (US) configurations, read-only, plus a short-lived proof stack (2026-12-07, [details](docs/GOVCLOUD-LIVE-TEST.md)) | every result matched the expected one; ELB listeners, EC2 instances, RDS and Transfer servers have no live result |
+| Against real AWS GovCloud (US) configurations, read-only, plus a short-lived proof stack (2026-12-07, [details](docs/GOVCLOUD-LIVE-TEST.md)) | every result matched the expected one |
+| Against a short-lived proof stack in a commercial account (2026-12-07, [details](docs/COMMERCIAL-LIVE-TEST.md)): ALB, NLB and Classic ELB listeners, EC2 instances, RDS, Transfer servers, CloudFront | every result matched the expected one; no CloudFront pass case or ML-KEM key (see details) |
 | Against a real Wiz tenant | not run |
 
 Evidence and the review findings fixed in this release are in
