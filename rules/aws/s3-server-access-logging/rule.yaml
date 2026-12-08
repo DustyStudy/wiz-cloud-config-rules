@@ -11,6 +11,10 @@ nist_800_53: [AU-2, AU-12]
 remediation: |
   Enable server access logging to a dedicated log bucket.
 
+  The terminal destination bucket (whose bucket policy lets logging.s3.amazonaws.com write to it)
+  fails by design: it cannot log to itself, and logging it to another bucket only moves the end of
+  the chain. Exempt those sink buckets in Wiz instead.
+
   ```hcl
   resource "aws_s3_bucket_logging" "this" {
     bucket        = aws_s3_bucket.this.id

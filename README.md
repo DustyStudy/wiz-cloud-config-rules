@@ -23,9 +23,12 @@ the included Terraform module.
   scope is skipped. Policy documents are parsed whether Wiz hands them over as an
   object, a JSON string or a URL-encoded string. No rule hard-codes the
   `arn:aws:` partition, so the same rules work in GovCloud.
-- **Result:** 262 `opa test` cases across 13 rules, each policy at 92% line
+- **Result:** 433 `opa test` cases across 23 rules, each policy at 92% line
   coverage or higher (96% counting the test files, as `opa test` reports it),
-  checked in OPA v1 and v0-compatible modes. Five
+  checked in OPA v1 and v0-compatible modes. Run against real configurations
+  in an AWS GovCloud (US) test organization, every result matched the
+  expected one; the run found one rule bug, now fixed
+  ([GovCloud live test](docs/GOVCLOUD-LIVE-TEST.md)). Five
   `terraform test` runs prove the module's wiring on Terraform 1.9.8 and
   1.16.4 with a mocked Wiz provider.
 
@@ -192,10 +195,27 @@ Each rule gets three tags: `source = wiz-cloud-config-rules`, `rule_id`, and
 | Lowest policy line coverage | 92.9% (96.4% counting the test file, as `opa test` reports it) |
 | `draft_rule.py` unit tests (Claude stubbed) | 32 pass |
 | `terraform fmt`, `validate`, `terraform test` on 1.9.8 and 1.16.4 (mocked provider) | 5 of 5 pass on each (v0.3.0 run, 2026-12-02; v0.3.1 changed no Terraform files) |
+| Against real AWS GovCloud (US) configurations, read-only, plus a short-lived proof stack (2026-12-07, [details](docs/GOVCLOUD-LIVE-TEST.md)) | every result matched the expected one; ELB listeners, EC2 instances, RDS and Transfer servers have no live result |
 | Against a real Wiz tenant | not run |
 
 Evidence and the review findings fixed in this release are in
 [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+
+**Verified against real GovCloud configurations**
+
+- `scripts/live_eval.py` captured S3 buckets, KMS keys, the organization
+  trail, log groups, IAM roles, security groups, EBS volumes, ACM
+  certificates and API Gateway domains from four GovCloud accounts and
+  graded each with OPA. Building ELB inputs from the real
+  `describe-load-balancers` response shape showed that a Classic ELB
+  listener was skipped instead of failed (the organization had no load
+  balancer to capture); that is fixed, along with two misleading fail
+  messages.
+- GovCloud offers `ML_DSA_44` and `ML_DSA_87` KMS keys, and every ELB policy
+  on the PQ and CNSA 1.0 lists. A REST regional API Gateway domain there
+  refused `SecurityPolicy_TLS13_1_2_PQ_2025_09` and accepted its FIPS
+  variant. It has no CloudFront, and rejects `PUBLIC` Transfer
+  Family servers.
 
 **Verified offline**
 

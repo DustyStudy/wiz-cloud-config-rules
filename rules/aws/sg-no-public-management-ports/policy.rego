@@ -91,7 +91,7 @@ result := "fail" if {
 currentConfiguration := "Security group ingress rules are not available." if {
 	result == "fail"
 	not permissions_known
-} else := sprintf("Ingress open to the internet on management port(s): %s.", [concat(", ", [sprintf("%v", [x]) | some x in sort(exposed)])]) if {
+} else := sprintf("Ingress from the internet or a range wider than /8 (IPv4) or /7 (IPv6) reaches management port(s): %s.", [concat(", ", [sprintf("%v", [x]) | some x in sort(exposed)])]) if {
 	result == "fail"
 }
 

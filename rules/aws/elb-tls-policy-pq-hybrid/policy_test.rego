@@ -79,3 +79,39 @@ test_fail_message_missing if {
 test_classic_ssl_listener_graded if {
 	wiz.result == "fail" with input as {"Protocol": "SSL", "SslPolicy": "ELBSecurityPolicy-2016-08"}
 }
+
+# Classic ELB: the real elb describe-load-balancers ListenerDescriptions[] item shape.
+classic(proto) := {"Listener": {"Protocol": proto, "LoadBalancerPort": 443, "InstanceProtocol": "HTTP", "InstancePort": 80, "SSLCertificateId": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/abc"}, "PolicyNames": ["ELBSecurityPolicy-2016-08"]}
+
+classic_camel(proto) := {"listener": {"protocol": proto, "loadBalancerPort": 443, "instanceProtocol": "HTTP", "instancePort": 80}, "policyNames": ["ELBSecurityPolicy-2016-08"]}
+
+test_classic_nested_https_ssl_fail if {
+	every p in ["HTTPS", "SSL"] {
+		wiz.result == "fail" with input as classic(p)
+		wiz.result == "fail" with input as classic_camel(p)
+	}
+}
+
+test_classic_nested_http_tcp_skip if {
+	every p in ["HTTP", "TCP"] {
+		wiz.result == "skip" with input as classic(p)
+		wiz.result == "skip" with input as classic_camel(p)
+	}
+}
+
+test_classic_empty_policy_names_fails if {
+	wiz.result == "fail" with input as {"Listener": {"Protocol": "HTTPS"}, "PolicyNames": []}
+}
+
+test_classic_fail_message if {
+	wiz.currentConfiguration == "Classic ELB HTTPS listener uses PolicyNames [\"ELBSecurityPolicy-2016-08\"], not an ELB TLS security policy; Classic ELB offers no PQ or CNSA 1.0 policy (NSA CSA PP-26-4956, section 2)." with input as classic("HTTPS")
+}
+
+test_classic_no_protocol_fails if {
+	wiz.result == "fail" with input as {"Listener": {}, "PolicyNames": ["x"]}
+}
+
+# A merged object whose top-level protocol says HTTP must not hide the Classic HTTPS listener.
+test_classic_nested_protocol_wins if {
+	wiz.result == "fail" with input as {"Protocol": "HTTP", "Listener": {"Protocol": "HTTPS"}, "PolicyNames": ["ELBSecurityPolicy-2016-08"]}
+}

@@ -61,7 +61,7 @@ test_v2_interim_configuration if {
 }
 
 test_fail_message_policy if {
-	wiz.currentConfiguration == "Security policy TLS_1_0 has no PQ key exchange and allows TLS 1.2 suites outside CNSA 1.0 (NSA CSA PP-26-4956, section 2)." with input as {"domainNameConfigurations": [{"securityPolicy": "TLS_1_0"}]}
+	wiz.currentConfiguration == "Security policy TLS_1_0 has no PQ key exchange and allows classical suites or TLS below 1.3 outside CNSA 1.0 (NSA CSA PP-26-4956, section 2)." with input as {"domainNameConfigurations": [{"securityPolicy": "TLS_1_0"}]}
 }
 
 test_fail_message_missing if {
@@ -69,5 +69,5 @@ test_fail_message_missing if {
 }
 
 test_fail_message_non_string if {
-	wiz.currentConfiguration == "Security policy 42 has no PQ key exchange and allows TLS 1.2 suites outside CNSA 1.0 (NSA CSA PP-26-4956, section 2)." with input as {"SecurityPolicy": 42}
+	wiz.currentConfiguration == "Security policy 42 has no PQ key exchange and allows classical suites or TLS below 1.3 outside CNSA 1.0 (NSA CSA PP-26-4956, section 2)." with input as {"SecurityPolicy": 42}
 }

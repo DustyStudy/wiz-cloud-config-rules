@@ -47,12 +47,30 @@ cnsa1_policies := {
 	"ELBSecurityPolicy-TLS13-1-2-RFC9151-FIPS-2023-07",
 }
 
-protocol := fieldd(input, "Protocol", "protocol", "")
+# Classic ELB ListenerDescriptions items nest the protocol in Listener and carry PolicyNames, not SslPolicy.
+nested := fieldd(input, "Listener", "listener", {})
+
+# A Classic listener's own protocol is the nested one; prefer it so a merged top-level value cannot hide it.
+protocol := p if {
+	classic
+	is_object(nested)
+	p := fieldd(nested, "Protocol", "protocol", "")
+	p != ""
+} else := p if {
+	p := fieldd(input, "Protocol", "protocol", "")
+	p != ""
+} else := p if {
+	is_object(nested)
+	p := fieldd(nested, "Protocol", "protocol", "")
+} else := ""
+
+classic if is_array(fieldd(input, "PolicyNames", "policyNames", null))
 
 ssl_policy := fieldd(input, "SslPolicy", "sslPolicy", "")
 
-# Skip only a listener that is known to be plain (HTTP, TCP, UDP, TCP_UDP). SSL is graded; Classic ELB has no SslPolicy, so it always fails, or that shows neither
-# a protocol nor a policy. A missing protocol with a policy present is still graded.
+# Skip only a listener that is known to be plain (HTTP, TCP, UDP, TCP_UDP), or that shows neither
+# a protocol nor a policy. A missing protocol with a policy present is still graded. A Classic HTTPS
+# or SSL listener has no ELB TLS security policy, so it always lands in the fail tier.
 out_of_scope if {
 	is_string(protocol)
 	protocol != ""
@@ -62,10 +80,13 @@ out_of_scope if {
 out_of_scope if {
 	protocol == ""
 	ssl_policy == ""
+	not classic
 }
 
 tier := "skip" if {
 	out_of_scope
+} else := "fail" if {
+	classic
 } else := "pass" if {
 	ssl_policy in pq_policies
 } else := "interim" if {
@@ -80,7 +101,10 @@ result := "skip" if {
 	tier == "fail"
 }
 
-currentConfiguration := sprintf("Listener security policy %v allows TLS below 1.2 or classical TLS outside CNSA 1.0 (NSA CSA PP-26-4956, section 2).", [ssl_policy]) if {
+currentConfiguration := sprintf("Classic ELB %v listener uses PolicyNames %v, not an ELB TLS security policy; Classic ELB offers no PQ or CNSA 1.0 policy (NSA CSA PP-26-4956, section 2).", [protocol, fieldd(input, "PolicyNames", "policyNames", [])]) if {
+	result == "fail"
+	classic
+} else := sprintf("Listener security policy %v allows TLS below 1.2 or classical TLS outside CNSA 1.0 (NSA CSA PP-26-4956, section 2).", [ssl_policy]) if {
 	result == "fail"
 	ssl_policy != ""
 } else := "Listener has no security policy." if {

@@ -41,7 +41,7 @@ PINNED_RULES = (
     "s3-versioning-enabled",
     "sg-no-public-management-ports",
 )
-PINNED_PROMPTS = "b286102ddf6488d5a33aeb82d21137004a8ca9b17e614b0069dd6436f25826d0"
+PINNED_PROMPTS = "daab9dcd1b79e8973066862ff3e27b0e80cdec6cc9b34e5fe21fc3691a407301"
 
 
 def human(rule_id):

@@ -1,8 +1,8 @@
 id: apigw-domain-tls-policy-pq
 name: API Gateway custom domain TLS policy is post-quantum or TLS 1.3
 description: >-
-  PQC readiness, FAIL tier. An API Gateway custom domain fails when its security policy allows
-  classical TLS 1.2 suites outside CNSA 1.0: TLS_1_0, TLS_1_2 (also the default when none is set),
+  PQC readiness, FAIL tier. An API Gateway custom domain fails when its security policy has no PQ
+  key exchange and allows classical suites or TLS below 1.3 outside CNSA 1.0: TLS_1_0 (TLS 1.0 and 1.1 too), TLS_1_2 (also the default when none is set),
   SecurityPolicy_TLS13_1_2_2021_06 and the TLS 1.2 edge policies. The six
   SecurityPolicy_TLS13_1_2_..._PQ_2025_09 policies pass, and so do the classical TLS 1.3-only
   policies. The policy is read from SecurityPolicy (REST API domains) and from each
@@ -18,7 +18,14 @@ advisory: "NSA CSA PP-26-4956 (Immediate Actions to Push Toward Post-Quantum, De
 remediation: |
   Set a PQ security policy on the domain. Enhanced policies also need an endpoint access mode.
   Edge-optimized domains have no PQ policy yet; SecurityPolicy_TLS13_2025_EDGE is the interim
-  choice there.
+  choice there. In GovCloud, edge-optimized domains are not available, and a REST regional domain
+  rejected SecurityPolicy_TLS13_1_2_PQ_2025_09 but accepted SecurityPolicy_TLS13_1_2_FIPS_PQ_2025_09
+  (us-gov-west-1, 2026-12-07): use the FIPS variants there.
+
+  HTTP and WebSocket API (apigatewayv2) domains accept only TLS_1_0 and TLS_1_2 (AWS CLI 2.37.4
+  enum, Dec 2026), so they fail the PQ rule until AWS adds PQ policies there. Options: set TLS_1_2
+  and record an accepted risk (exempt the domain in Wiz), or front the API with a REST API regional
+  domain that uses a PQ policy.
 
   ```hcl
   resource "aws_api_gateway_domain_name" "this" {

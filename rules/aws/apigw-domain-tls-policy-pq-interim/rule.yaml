@@ -16,7 +16,7 @@ advisory: "NSA CSA PP-26-4956 (Immediate Actions to Push Toward Post-Quantum, De
 remediation: |
   Set a PQ security policy on the domain. Enhanced policies also need an endpoint access mode.
   Edge-optimized domains have no PQ policy yet; SecurityPolicy_TLS13_2025_EDGE is the interim
-  choice there.
+  choice there. In GovCloud, edge-optimized domains are not available.
 
   ```hcl
   resource "aws_api_gateway_domain_name" "this" {

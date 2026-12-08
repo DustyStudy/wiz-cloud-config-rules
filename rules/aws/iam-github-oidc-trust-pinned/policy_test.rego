@@ -357,3 +357,20 @@ test_lookalike_issuer_skips if {
 	s := object.union(stmt({}), {"Principal": {"Federated": "arn:aws:iam::1:oidc-provider/token.actions.githubusercontent.com.evil.example"}})
 	wiz.result == "skip" with input as role([s])
 }
+
+# GitHub's immutable-id sub form (OWNER@ID/REPO@ID), as seen on live GovCloud roles.
+test_immutable_id_sub_stringequals_passes if {
+	wiz.result == "pass" with input as role([pinned("StringEquals", "repo:DustyStudy@42273218/govcloud-org@1485974803:environment:production")])
+}
+
+test_immutable_id_sub_stringlike_passes if {
+	wiz.result == "pass" with input as role([pinned("StringLike", "repo:DustyStudy@42273218/govcloud-org@1485974803:environment:production")])
+}
+
+test_immutable_id_sub_branch_passes if {
+	wiz.result == "pass" with input as role([pinned("StringEquals", "repo:DustyStudy@42273218/govcloud-org@1485974803:ref:refs/heads/main")])
+}
+
+test_immutable_id_wildcard_repo_id_fails if {
+	wiz.result == "fail" with input as role([pinned("StringLike", "repo:DustyStudy@42273218/govcloud-org@*:environment:production")])
+}
