@@ -1,7 +1,7 @@
 variable "profile" {
+  # No default: pass your own profile with -var or an untracked tfvars file.
   description = "AWS CLI profile for the GovCloud test org dev account."
   type        = string
-  default     = "govcloud-dev-admin"
 }
 
 variable "region" {
@@ -17,8 +17,13 @@ variable "region" {
 
 variable "expected_account_id" {
   description = "The stack refuses to plan in any other account."
-  type        = string
-  default     = "023620758197"
+  # No default: pass your own 12-digit account ID with -var or an untracked tfvars file.
+  type = string
+
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.expected_account_id))
+    error_message = "Set expected_account_id to the 12-digit ID of the account you are proving in."
+  }
 }
 
 variable "apigw_pq_policy" {

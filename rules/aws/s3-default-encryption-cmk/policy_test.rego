@@ -66,7 +66,9 @@ test_directory_bucket_skips if {
 	wiz.result == "skip" with input as object.union(enc("AES256", ""), {"Name": "b--use1-az4--x-s3"})
 }
 
-log_policy := {"Statement": [{"Effect": "Allow", "Principal": {"Service": "logging.s3.amazonaws.com"}, "Action": "s3:PutObject", "Resource": "arn:aws:s3:::b/*"}]}
+log_statement := {"Effect": "Allow", "Principal": {"Service": "logging.s3.amazonaws.com"}, "Action": "s3:PutObject", "Resource": "arn:aws:s3:::b/*", "Condition": {"StringEquals": {"aws:SourceAccount": "111122223333"}}}
+
+log_policy := {"Statement": [log_statement]}
 
 test_access_log_destination_skips if {
 	wiz.result == "skip" with input as object.union(enc("AES256", ""), {"Policy": log_policy})
@@ -118,4 +120,45 @@ test_access_log_destination_url_encoded_skips if {
 # A malformed escape is unparseable, not a built-in error, so the bucket is still checked.
 test_malformed_escape_policy_still_checked_fails if {
 	wiz.result == "fail" with input as object.union(enc("AES256", ""), {"Policy": "%zz"})
+}
+
+test_access_log_destination_source_arn_skips if {
+	st := object.union(object.remove(log_statement, ["Condition"]), {"Condition": {"ArnLike": {"AWS:SourceArn": "arn:aws:s3:::src"}}})
+	wiz.result == "skip" with input as object.union(enc("AES256", ""), {"Policy": {"Statement": [st]}})
+}
+
+# One unconditioned grant must not turn an SSE-S3 data bucket from fail into skip.
+test_logging_grant_without_source_condition_fails if {
+	st := object.remove(log_statement, ["Condition"])
+	wiz.result == "fail" with input as object.union(enc("AES256", ""), {"Policy": {"Statement": [st]}})
+}
+
+test_logging_grant_unrelated_condition_fails if {
+	st := object.union(object.remove(log_statement, ["Condition"]), {"Condition": {"Bool": {"aws:SecureTransport": "true"}}})
+	wiz.result == "fail" with input as object.union(enc("AES256", ""), {"Policy": {"Statement": [st]}})
+}
+
+# Log destinations are always SSE-S3, so a KMS bucket with the grant is still checked.
+test_logging_grant_on_aws_managed_kms_bucket_fails if {
+	wiz.result == "fail" with input as object.union(enc("aws:kms", "alias/aws/s3"), {"Policy": log_policy})
+}
+
+test_logging_grant_on_unencrypted_bucket_fails if {
+	wiz.result == "fail" with input as {"Name": "b", "Policy": log_policy}
+}
+
+# Null and negated operators name the key without scoping the grant.
+test_logging_grant_null_condition_fails if {
+	st := object.union(object.remove(log_statement, ["Condition"]), {"Condition": {"Null": {"aws:SourceArn": "true"}}})
+	wiz.result == "fail" with input as object.union(enc("AES256", ""), {"Policy": {"Statement": [st]}})
+}
+
+test_logging_grant_negated_condition_fails if {
+	st := object.union(object.remove(log_statement, ["Condition"]), {"Condition": {"StringNotEquals": {"aws:SourceAccount": "111122223333"}}})
+	wiz.result == "fail" with input as object.union(enc("AES256", ""), {"Policy": {"Statement": [st]}})
+}
+
+test_logging_grant_array_condition_fails if {
+	st := object.union(object.remove(log_statement, ["Condition"]), {"Condition": [{"aws:SourceArn": "x"}]})
+	wiz.result == "fail" with input as object.union(enc("AES256", ""), {"Policy": {"Statement": [st]}})
 }

@@ -60,8 +60,29 @@ test_hmac_skips if {
 	wiz.result == "skip" with input as {"KeyMetadata": object.union(meta, {"KeySpec": "HMAC_256"})}
 }
 
-test_metadata_missing_skips if {
-	wiz.result == "skip" with input as {"KeyRotationEnabled": false}
+# Missing metadata no longer skips: the key is checked as in scope (fail closed).
+test_metadata_missing_rotation_off_fails if {
+	wiz.result == "fail" with input as {"KeyRotationEnabled": false}
+}
+
+test_metadata_missing_rotation_on_passes if {
+	wiz.result == "pass" with input as {"KeyRotationEnabled": true}
+}
+
+test_key_manager_missing_fails if {
+	wiz.result == "fail" with input as {"KeyMetadata": object.remove(meta, ["KeyManager"]), "KeyRotationEnabled": false}
+}
+
+test_key_manager_null_fails if {
+	wiz.result == "fail" with input as {"KeyMetadata": object.union(meta, {"KeyManager": null})}
+}
+
+test_key_state_missing_fails if {
+	wiz.result == "fail" with input as {"KeyMetadata": object.remove(meta, ["KeyState"])}
+}
+
+test_key_manager_missing_but_asymmetric_skips if {
+	wiz.result == "skip" with input as {"KeyMetadata": {"KeySpec": "RSA_2048"}}
 }
 
 test_fail_message_disabled if {
@@ -92,4 +113,17 @@ test_null_pascal_metadata_falls_back_to_camel_fails if {
 
 test_boolean_period_fails if {
 	wiz.result == "fail" with input as key({"KeyRotationEnabled": true, "RotationPeriodInDays": true})
+}
+
+# Only a readable string can show a key out of scope.
+test_key_manager_non_string_fails if {
+	wiz.result == "fail" with input as {"KeyMetadata": object.union(meta, {"KeyManager": ["AWS"]}), "KeyRotationEnabled": false}
+}
+
+test_key_manager_lowercase_customer_fails if {
+	wiz.result == "fail" with input as {"KeyMetadata": object.union(meta, {"KeyManager": "customer"}), "KeyRotationEnabled": false}
+}
+
+test_key_state_blank_fails if {
+	wiz.result == "fail" with input as {"KeyMetadata": object.union(meta, {"KeyState": " "}), "KeyRotationEnabled": false}
 }

@@ -246,16 +246,22 @@ Evidence and the review findings fixed in this release are in
   managed key by ID or ARN alone, so it flags only SSE-S3, a missing key ID
   and the `aws/s3` alias.
 - `s3-default-encryption-cmk` skips server access log destinations, which S3
-  only supports with SSE-S3. It finds them by a bucket policy that allows
-  `logging.s3.amazonaws.com`; a destination granted through the legacy
+  only supports with SSE-S3. It finds them by an SSE-S3 bucket whose policy
+  allows `logging.s3.amazonaws.com` to put objects under an `aws:SourceArn` or
+  `aws:SourceAccount` condition; a destination granted through the legacy
   LogDelivery ACL still fails and needs an exemption in Wiz.
-- That skip is an opt-out for anyone who can edit the bucket policy: the rule
-  cannot see whether a bucket is a real log target.
+- That skip is still an opt-out for anyone who can edit the bucket policy: the
+  rule cannot see whether a bucket is a real log target. Check each skipped
+  bucket against another bucket's `LoggingEnabled.TargetBucket`.
 - `sg-no-public-management-ports` flags a single source range wider than /8
   (IPv4) or /7 (IPv6) but does not add ranges together, so the internet split
   into ranges of /8 or longer (for example 256 /8 rules) still passes.
 - `rds-encrypted-not-public` and `ebs-volume-encrypted` have the same key
-  limit: they cannot tell a customer managed key from `aws/rds` or `aws/ebs`.
+  limit: they cannot tell a customer managed key from `aws/rds` or `aws/ebs`,
+  so storage encrypted with the AWS managed key passes.
+- `sg-no-public-management-ports` cannot read managed prefix list entries, so
+  any prefix list source that reaches port 22 or 3389 fails; exempt the group
+  in Wiz once the list is checked.
 - `s3-block-public-access` sees only bucket-level settings. A bucket protected
   only by the account-level block still fails; set both.
 - `cloudwatch-log-group-retention-kms` uses a 365-day floor from OMB M-21-31.

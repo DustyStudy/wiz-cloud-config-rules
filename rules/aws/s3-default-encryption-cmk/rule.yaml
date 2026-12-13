@@ -7,10 +7,13 @@ description: >-
   alias name or as an alias ARN in any partition. A key ID or key ARN alone cannot show that a key
   is customer managed, so any other key passes. Directory buckets (names ending in --x-s3) are
   skipped. Server access log destinations are skipped too, because S3 delivers access logs only to
-  SSE-S3 buckets. A bucket is treated as a destination when its bucket policy has an Allow statement
-  for the service principal logging.s3.amazonaws.com whose actions match s3:PutObject, wildcards
-  included, on * or on objects in this bucket. A bucket whose policy is missing or cannot be read is
-  not a destination. A destination granted only through the legacy LogDelivery ACL is not detected;
+  SSE-S3 buckets. A bucket is treated as a destination only when its default encryption is SSE-S3
+  (AES256) and its bucket policy has an Allow statement for the service principal
+  logging.s3.amazonaws.com whose actions match s3:PutObject, wildcards included, on * or on objects
+  in this bucket, and that carries an aws:SourceArn or aws:SourceAccount condition under an operator other than Null or a negated one, as AWS
+  documents for log delivery. A bucket whose policy is missing or cannot be read is not a
+  destination. Anyone who can edit the bucket policy can still add such a grant, so check each
+  skipped bucket against another bucket's LoggingEnabled.TargetBucket. A destination granted only through the legacy LogDelivery ACL is not detected;
   exempt it in Wiz.
 severity: MEDIUM
 target_native_types: [bucket]
@@ -31,6 +34,6 @@ remediation: |
   }
   ```
 
-  Server access log destinations are skipped: S3 delivers access logs only to buckets with SSE-S3, and the rule spots them by a bucket policy that allows `logging.s3.amazonaws.com`. A destination set up through the legacy LogDelivery ACL is not detected; exempt it in Wiz.
+  Server access log destinations are skipped: S3 delivers access logs only to buckets with SSE-S3, and the rule spots them by an SSE-S3 bucket whose policy allows `logging.s3.amazonaws.com` to put objects under an `aws:SourceArn` or `aws:SourceAccount` condition. Confirm each skipped bucket is named in another bucket's `LoggingEnabled.TargetBucket`. A destination set up through the legacy LogDelivery ACL is not detected; exempt it in Wiz.
 
   Known limit: a key ID or key ARN alone cannot prove the key is customer managed, so this rule only flags SSE-S3, a missing key ID and the aws/s3 alias.
