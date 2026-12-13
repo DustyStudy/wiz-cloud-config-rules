@@ -3,6 +3,7 @@
 [![CI](https://github.com/DustyStudy/wiz-cloud-config-rules/actions/workflows/ci.yml/badge.svg)](https://github.com/DustyStudy/wiz-cloud-config-rules/actions/workflows/ci.yml)
 [![Security Scan](https://github.com/DustyStudy/wiz-cloud-config-rules/actions/workflows/security-scan.yml/badge.svg)](https://github.com/DustyStudy/wiz-cloud-config-rules/actions/workflows/security-scan.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/DustyStudy/wiz-cloud-config-rules/badge)](https://scorecard.dev/viewer/?uri=github.com/DustyStudy/wiz-cloud-config-rules)
 
 Custom [Wiz](https://www.wiz.io/) Cloud Configuration Rules for AWS, written
 in Rego and mapped to NIST SP 800-53. They encode an opinionated FedRAMP-style
