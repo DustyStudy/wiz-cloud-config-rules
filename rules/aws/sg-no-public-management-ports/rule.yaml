@@ -11,8 +11,11 @@ description: >-
   wider than the largest private block (10.0.0.0/8, fc00::/7). The prefix is the text after the last
   slash, with spaces trimmed; a prefix that is not a number is read as /0. A source with no slash is
   a single host and is not checked, except the all-zero address 0.0.0.0 or ::, which counts as the
-  internet. Ranges of /8 (IPv6 /7) or longer, prefix lists and security group sources are not
-  checked, and ranges are not added together. A security group with an empty ingress list passes,
+  internet. A rule whose source includes a managed prefix list fails too when it reaches port 22 or
+  3389 or allows all traffic, because the list's entries are not on the security group and cannot
+  be checked here (fail closed); check the list's entries and exempt the group in Wiz if they are
+  all private. Ranges of /8 (IPv6 /7) or longer and security group sources are not checked, and
+  ranges are not added together. A security group with an empty ingress list passes,
   but one whose ingress list is missing or is not a list fails.
 severity: CRITICAL
 target_native_types: [securityGroup]

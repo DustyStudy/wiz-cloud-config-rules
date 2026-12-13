@@ -1,6 +1,13 @@
 id: rds-encrypted-not-public
 name: RDS DB instance is encrypted with KMS and not publicly accessible
-description: RDS DB instances must encrypt storage with a KMS key and must not have a public endpoint. Like other rules here, it cannot tell a customer managed key from the aws/rds key by ARN alone.
+description: >-
+  RDS DB instances must encrypt storage with a KMS key and must not have a public endpoint.
+  Storage encrypted with the AWS managed key aws/rds passes: the instance reports only a key ARN,
+  and a key ARN alone cannot show whether the key is customer managed or AWS managed. A strict mode
+  that requires a customer managed key is not offered, because it would need the key's KeyManager
+  from KMS, which is not on the DB instance. Where a customer managed key is required (for example
+  under SC-12 key control), check the key with kms-cmk-rotation, which skips AWS managed keys, or
+  look the key up in Wiz.
 severity: HIGH
 target_native_types: [DBInstance]
 nist_800_53: [SC-28, SC-28(1), SC-7]

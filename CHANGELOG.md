@@ -6,6 +6,23 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `s3-default-encryption-cmk` skips a bucket as a server access log destination only when it
+  uses SSE-S3 and its `logging.s3.amazonaws.com` grant carries an `aws:SourceArn` or
+  `aws:SourceAccount` condition. One unconditioned grant no longer turns an SSE-S3 data bucket
+  from fail into skip.
+- `kms-cmk-rotation` skips a key only when its metadata shows it out of scope. A missing key
+  manager, key state, key spec or origin is checked as in scope, so a key with missing metadata
+  fails unless rotation is shown as enabled.
+- `sg-no-public-management-ports` fails a rule whose source is a managed prefix list and that
+  reaches port 22 or 3389, because the list's entries cannot be read from the group.
+
+### Security
+
+- The proof stacks no longer carry account IDs or profile names as variable defaults; operators
+  pass their own `profile` and `expected_account_id`, and Terraform variable files are git-ignored.
+
 ## [0.4.1] - 2026-12-07
 
 Upgrade: no rule is added or removed. Missing KMS key specs and ACM key algorithms now fail the

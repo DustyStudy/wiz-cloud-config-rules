@@ -1,6 +1,12 @@
 id: ebs-volume-encrypted
 name: EBS volume is encrypted
-description: EBS volumes must be encrypted at rest. The rule cannot tell a customer managed key from the aws/ebs key by ARN alone, so set account default encryption to a customer managed key.
+description: >-
+  EBS volumes must be encrypted at rest. A volume encrypted with the AWS managed key aws/ebs
+  passes: the volume reports only a key ARN, and a key ARN alone cannot show whether the key is
+  customer managed or AWS managed. A strict mode that requires a customer managed key is not
+  offered, because it would need the key's KeyManager from KMS, which is not on the volume. Set
+  account default encryption to a customer managed key, and where one is required (for example
+  under SC-12 key control) look the key up in Wiz.
 severity: HIGH
 target_native_types: [volume]
 nist_800_53: [SC-28, SC-28(1)]

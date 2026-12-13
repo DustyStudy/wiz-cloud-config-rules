@@ -195,3 +195,35 @@ test_boolean_pascal_to_port_fails if {
 	p := {"IpProtocol": "tcp", "FromPort": 22, "ToPort": false, "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}
 	wiz.result == "fail" with input as sg([p])
 }
+
+pl(proto, from, to) := {"IpProtocol": proto, "FromPort": from, "ToPort": to, "PrefixListIds": [{"PrefixListId": "pl-1"}]}
+
+# Prefix list entries cannot be read from the security group, so a prefix list source fails closed.
+test_prefix_list_ssh_fails if {
+	wiz.result == "fail" with input as sg([pl("tcp", 22, 22)])
+}
+
+test_prefix_list_all_traffic_fails if {
+	wiz.result == "fail" with input as sg([pl("-1", -1, -1)])
+}
+
+test_prefix_list_camel_case_fails if {
+	p := {"ipProtocol": "tcp", "fromPort": 3389, "toPort": 3389, "prefixListIds": [{"prefixListId": "pl-1"}]}
+	wiz.result == "fail" with input as sg([p])
+}
+
+test_prefix_list_other_port_passes if {
+	wiz.result == "pass" with input as sg([pl("tcp", 443, 443)])
+}
+
+test_empty_prefix_list_passes if {
+	wiz.result == "pass" with input as sg([object.union(pl("tcp", 22, 22), {"PrefixListIds": []})])
+}
+
+test_prefix_list_message if {
+	wiz.currentConfiguration == "Ingress from a managed prefix list, whose entries this rule cannot read, reaches management port(s): 22, 3389." with input as sg([pl("tcp", 0, 65535)])
+}
+
+test_cidr_message_wins_over_prefix_list if {
+	wiz.currentConfiguration == "Ingress from the internet or a range wider than /8 (IPv4) or /7 (IPv6) reaches management port(s): 22." with input as sg([perm("tcp", 22, 22, ["0.0.0.0/0"], []), pl("tcp", 3389, 3389)])
+}

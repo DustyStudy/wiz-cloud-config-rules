@@ -23,12 +23,22 @@ meta := fieldd(input, "KeyMetadata", "keyMetadata", input)
 attr(pascal, camel) := fieldd(meta, pascal, camel, "")
 
 # Automatic rotation only applies to enabled, customer managed, symmetric keys with KMS-generated material.
-eligible if {
-	attr("KeyManager", "keyManager") == "CUSTOMER"
-	attr("KeyState", "keyState") == "Enabled"
-	attr("KeySpec", "keySpec") == "SYMMETRIC_DEFAULT"
-	attr("Origin", "origin") == "AWS_KMS"
+scope := [
+	["KeyManager", "keyManager", "CUSTOMER"],
+	["KeyState", "keyState", "Enabled"],
+	["KeySpec", "keySpec", "SYMMETRIC_DEFAULT"],
+	["Origin", "origin", "AWS_KMS"],
+]
+
+# Fail closed: a key is skipped only when its metadata shows it out of scope; a missing attribute is not.
+out_of_scope if {
+	some [pascal, camel, want] in scope
+	v := attr(pascal, camel)
+	v != ""
+	v != want
 }
+
+eligible if not out_of_scope
 
 rotation_enabled := fieldd(input, "KeyRotationEnabled", "keyRotationEnabled", false)
 

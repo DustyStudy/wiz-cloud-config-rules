@@ -42,10 +42,12 @@ policy_doc := d if {
 	d := json.unmarshal(t)
 }
 
-# Server access log destinations only support SSE-S3, so a bucket that lets the
-# logging service write to it is out of scope.
+# Server access log destinations only support SSE-S3, so an SSE-S3 bucket that lets the
+# logging service write to it, scoped by source as AWS documents, is out of scope.
 log_destination if {
+	algorithm == "AES256"
 	some s in as_list(object.get(policy_doc, "Statement", []))
+	source_scoped(s)
 	object.get(s, "Effect", "") == "Allow"
 	some svc in as_list(object.get(object.get(s, "Principal", {}), "Service", []))
 	svc == "logging.s3.amazonaws.com"
@@ -53,6 +55,14 @@ log_destination if {
 	glob.match(lower(a), [], "s3:putobject")
 	some r in as_list(object.get(s, "Resource", []))
 	writes_objects(r)
+}
+
+# Condition keys are case-insensitive in IAM.
+source_scoped(s) if {
+	some keys in object.get(s, "Condition", {})
+	is_object(keys)
+	some k, _ in keys
+	lower(k) in {"aws:sourcearn", "aws:sourceaccount"}
 }
 
 writes_objects("*")

@@ -4,7 +4,7 @@ Intentionally non-compliant test fixtures. This stack creates resources that fai
 so the rules can be graded against real API output instead of hand-written fixtures. Apply it, run
 `scripts/live_eval.py`, then destroy it the same day. Do not leave it running.
 
-Target: GovCloud test org dev account `023620758197`, profile `govcloud-dev-admin`, `us-gov-west-1`,
+Target: GovCloud test org dev account `<dev-account-id>`, profile `<admin-profile>`, `us-gov-west-1`,
 FIPS endpoints. Local state only. A precondition stops the plan in any other account or partition.
 
 ## What it creates
@@ -66,14 +66,14 @@ No NAT gateway, transit gateway, firewall or load balancer.
 
 ```powershell
 cd proof/govcloud
-aws sts get-caller-identity --profile govcloud-dev-admin   # expect 023620758197, aws-us-gov
+aws sts get-caller-identity --profile <admin-profile>   # expect <dev-account-id>, aws-us-gov
 terraform init
-terraform plan -out plan.tfplan
+terraform plan -var profile=<admin-profile> -var expected_account_id=<dev-account-id> -out plan.tfplan
 terraform apply plan.tfplan
 
 # Grade the live resources (capture on Windows, evaluate in WSL where opa runs)
-python ../../scripts/live_eval.py capture --profiles govcloud-dev-admin --regions us-gov-west-1 --out <dir>
-wsl -d Ubuntu -- bash -lc 'cd /mnt/c/repos/_wt/wiz-govcloud && python3 scripts/live_eval.py evaluate --in <dir as /mnt/c/...> --opa ~/bin/opa'
+python ../../scripts/live_eval.py capture --profiles <admin-profile> --regions us-gov-west-1 --out <dir>
+wsl -d Ubuntu -- bash -lc 'cd /mnt/c/<repo> && python3 scripts/live_eval.py evaluate --in <dir as /mnt/c/...> --opa ~/bin/opa'
 
 terraform destroy
 ```

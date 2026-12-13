@@ -5,7 +5,7 @@ the GovCloud run could not test live (see [docs/GOVCLOUD-LIVE-TEST.md](../../doc
 so they can be graded against real API output. Apply it, run `scripts/live_eval.py`, then destroy
 it the same day. Do not leave it running: it costs about $0.80 an hour.
 
-Target: commercial management account `897860759309`, profile `AdministratorAccess-897860759309`
+Target: commercial management account `<management-account-id>`, profile `<admin-profile>`
 (SSO), `us-east-1` (CloudFront viewer certificates must be in us-east-1). Local state only.
 `allowed_account_ids` and a precondition stop the plan in any other account or partition.
 
@@ -44,8 +44,8 @@ CloudFront accepts a custom viewer policy only with a certificate from a trusted
 alias, so the pass case needs a public Route 53 zone in this account to DNS-validate one:
 
 ```powershell
-aws route53 list-hosted-zones --profile AdministratorAccess-897860759309
-terraform plan -var cloudfront_zone_name=<zone> -out plan.tfplan
+aws route53 list-hosted-zones --profile <admin-profile>
+terraform plan -var profile=<admin-profile> -var expected_account_id=<management-account-id> -var cloudfront_zone_name=<zone> -out plan.tfplan
 ```
 
 This adds an ACM certificate, a validation CNAME in that zone (removed on destroy) and the second
@@ -76,14 +76,14 @@ endpoints bill as interface endpoints (at worst 2 x $0.01/hour).
 
 ```powershell
 cd proof/commercial
-aws sso login --profile AdministratorAccess-897860759309
-aws sts get-caller-identity --profile AdministratorAccess-897860759309   # expect 897860759309, partition aws
+aws sso login --profile <admin-profile>
+aws sts get-caller-identity --profile <admin-profile>   # expect <management-account-id>, partition aws
 terraform init
-terraform plan -out plan.tfplan
+terraform plan -var profile=<admin-profile> -var expected_account_id=<management-account-id> -out plan.tfplan
 terraform apply plan.tfplan
 
 # Grade the live resources (capture on Windows, evaluate in WSL where opa runs)
-python ../../scripts/live_eval.py capture --profiles AdministratorAccess-897860759309 --regions us-east-1 --out <dir>
+python ../../scripts/live_eval.py capture --profiles <admin-profile> --regions us-east-1 --out <dir>
 wsl -d Ubuntu -- bash -lc 'cd /mnt/c/<repo> && python3 scripts/live_eval.py evaluate --in <dir as /mnt/c/...> --opa ~/bin/opa'
 
 terraform destroy

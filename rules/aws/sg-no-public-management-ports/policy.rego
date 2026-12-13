@@ -73,12 +73,22 @@ reaches(p, port) if {
 	port <= to
 }
 
-exposed := {port |
+cidr_exposed := {port |
 	some p in permissions
 	public(p)
 	some port in management_ports
 	reaches(p, port)
 }
+
+# A managed prefix list's entries are not on the security group, so any one is treated as public (fail closed).
+prefix_list_exposed := {port |
+	some p in permissions
+	count(fieldd(p, "PrefixListIds", "prefixListIds", [])) > 0
+	some port in management_ports
+	reaches(p, port)
+}
+
+exposed := cidr_exposed | prefix_list_exposed
 
 default result := "pass"
 
@@ -91,8 +101,13 @@ result := "fail" if {
 currentConfiguration := "Security group ingress rules are not available." if {
 	result == "fail"
 	not permissions_known
-} else := sprintf("Ingress from the internet or a range wider than /8 (IPv4) or /7 (IPv6) reaches management port(s): %s.", [concat(", ", [sprintf("%v", [x]) | some x in sort(exposed)])]) if {
+} else := sprintf("Ingress from the internet or a range wider than /8 (IPv4) or /7 (IPv6) reaches management port(s): %s.", [ports_text(cidr_exposed)]) if {
+	result == "fail"
+	count(cidr_exposed) > 0
+} else := sprintf("Ingress from a managed prefix list, whose entries this rule cannot read, reaches management port(s): %s.", [ports_text(prefix_list_exposed)]) if {
 	result == "fail"
 }
 
-expectedConfiguration := "No ingress rule allows 0.0.0.0/0, ::/0 or any range wider than /8 (IPv4) or /7 (IPv6) to reach port 22 or 3389 (TCP or UDP) or all traffic."
+ports_text(ports) := concat(", ", [sprintf("%v", [x]) | some x in sort(ports)])
+
+expectedConfiguration := "No ingress rule allows 0.0.0.0/0, ::/0, any range wider than /8 (IPv4) or /7 (IPv6), or a managed prefix list to reach port 22 or 3389 (TCP or UDP) or all traffic."

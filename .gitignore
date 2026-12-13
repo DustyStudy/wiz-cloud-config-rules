@@ -3,5 +3,6 @@
 *.tfstate
 *.tfstate.*
 *.tfplan
+*.tfvars
 coverage.json
 __pycache__/
