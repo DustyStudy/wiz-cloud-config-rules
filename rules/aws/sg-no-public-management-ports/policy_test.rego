@@ -227,3 +227,11 @@ test_prefix_list_message if {
 test_cidr_message_wins_over_prefix_list if {
 	wiz.currentConfiguration == "Ingress from the internet or a range wider than /8 (IPv4) or /7 (IPv6) reaches management port(s): 22." with input as sg([perm("tcp", 22, 22, ["0.0.0.0/0"], []), pl("tcp", 3389, 3389)])
 }
+
+test_malformed_prefix_list_fails if {
+	wiz.result == "fail" with input as sg([object.union(pl("tcp", 22, 22), {"PrefixListIds": 5})])
+}
+
+test_boolean_prefix_list_fails if {
+	wiz.result == "fail" with input as sg([object.union(pl("tcp", 22, 22), {"PrefixListIds": true})])
+}

@@ -146,3 +146,19 @@ test_logging_grant_on_aws_managed_kms_bucket_fails if {
 test_logging_grant_on_unencrypted_bucket_fails if {
 	wiz.result == "fail" with input as {"Name": "b", "Policy": log_policy}
 }
+
+# Null and negated operators name the key without scoping the grant.
+test_logging_grant_null_condition_fails if {
+	st := object.union(object.remove(log_statement, ["Condition"]), {"Condition": {"Null": {"aws:SourceArn": "true"}}})
+	wiz.result == "fail" with input as object.union(enc("AES256", ""), {"Policy": {"Statement": [st]}})
+}
+
+test_logging_grant_negated_condition_fails if {
+	st := object.union(object.remove(log_statement, ["Condition"]), {"Condition": {"StringNotEquals": {"aws:SourceAccount": "111122223333"}}})
+	wiz.result == "fail" with input as object.union(enc("AES256", ""), {"Policy": {"Statement": [st]}})
+}
+
+test_logging_grant_array_condition_fails if {
+	st := object.union(object.remove(log_statement, ["Condition"]), {"Condition": [{"aws:SourceArn": "x"}]})
+	wiz.result == "fail" with input as object.union(enc("AES256", ""), {"Policy": {"Statement": [st]}})
+}

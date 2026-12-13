@@ -57,9 +57,13 @@ log_destination if {
 	writes_objects(r)
 }
 
-# Condition keys are case-insensitive in IAM.
+# Condition keys are case-insensitive in IAM. Null and negated operators do not scope the grant to a source.
 source_scoped(s) if {
-	some keys in object.get(s, "Condition", {})
+	cond := object.get(s, "Condition", {})
+	is_object(cond)
+	some op, keys in cond
+	not contains(lower(op), "not")
+	not lower(op) in {"null", "forallvalues:null", "foranyvalue:null"}
 	is_object(keys)
 	some k, _ in keys
 	lower(k) in {"aws:sourcearn", "aws:sourceaccount"}

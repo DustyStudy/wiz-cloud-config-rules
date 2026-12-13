@@ -34,8 +34,10 @@ scope := [
 out_of_scope if {
 	some [pascal, camel, want] in scope
 	v := attr(pascal, camel)
-	v != ""
-	v != want
+	is_string(v) # a value of another type is unreadable, so the key stays in scope
+	t := upper(trim_space(v))
+	t != ""
+	t != upper(want)
 }
 
 eligible if not out_of_scope

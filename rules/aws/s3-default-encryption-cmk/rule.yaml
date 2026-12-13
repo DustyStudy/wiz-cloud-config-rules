@@ -10,7 +10,7 @@ description: >-
   SSE-S3 buckets. A bucket is treated as a destination only when its default encryption is SSE-S3
   (AES256) and its bucket policy has an Allow statement for the service principal
   logging.s3.amazonaws.com whose actions match s3:PutObject, wildcards included, on * or on objects
-  in this bucket, and that carries an aws:SourceArn or aws:SourceAccount condition, as AWS
+  in this bucket, and that carries an aws:SourceArn or aws:SourceAccount condition under an operator other than Null or a negated one, as AWS
   documents for log delivery. A bucket whose policy is missing or cannot be read is not a
   destination. Anyone who can edit the bucket policy can still add such a grant, so check each
   skipped bucket against another bucket's LoggingEnabled.TargetBucket. A destination granted only through the legacy LogDelivery ACL is not detected;

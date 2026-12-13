@@ -114,3 +114,16 @@ test_null_pascal_metadata_falls_back_to_camel_fails if {
 test_boolean_period_fails if {
 	wiz.result == "fail" with input as key({"KeyRotationEnabled": true, "RotationPeriodInDays": true})
 }
+
+# Only a readable string can show a key out of scope.
+test_key_manager_non_string_fails if {
+	wiz.result == "fail" with input as {"KeyMetadata": object.union(meta, {"KeyManager": ["AWS"]}), "KeyRotationEnabled": false}
+}
+
+test_key_manager_lowercase_customer_fails if {
+	wiz.result == "fail" with input as {"KeyMetadata": object.union(meta, {"KeyManager": "customer"}), "KeyRotationEnabled": false}
+}
+
+test_key_state_blank_fails if {
+	wiz.result == "fail" with input as {"KeyMetadata": object.union(meta, {"KeyState": " "}), "KeyRotationEnabled": false}
+}

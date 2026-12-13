@@ -83,7 +83,7 @@ cidr_exposed := {port |
 # A managed prefix list's entries are not on the security group, so any one is treated as public (fail closed).
 prefix_list_exposed := {port |
 	some p in permissions
-	count(fieldd(p, "PrefixListIds", "prefixListIds", [])) > 0
+	not fieldd(p, "PrefixListIds", "prefixListIds", []) in {[], {}, ""} # malformed values count as present
 	some port in management_ports
 	reaches(p, port)
 }

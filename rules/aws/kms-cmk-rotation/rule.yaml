@@ -4,8 +4,8 @@ description: >-
   Enabled, customer managed, symmetric KMS keys with KMS-generated material must rotate
   automatically at least every 365 days. A key is skipped only when its metadata shows a key manager
   other than CUSTOMER, a key state other than Enabled, a key spec other than SYMMETRIC_DEFAULT or an
-  origin other than AWS_KMS, because automatic rotation does not apply to it. A missing or null
-  attribute does not skip the key: it is checked as in scope, so a key whose metadata is missing
+  origin other than AWS_KMS, because automatic rotation does not apply to it. Values are compared without regard to case or surrounding spaces. A missing,
+  null, blank or non-string attribute does not skip the key: it is checked as in scope, so a key whose metadata is missing
   fails unless rotation is shown as enabled (fail closed). The metadata may be nested under KeyMetadata or sit directly on the resource; the
   rotation status and rotation period are read from the resource itself. An in-scope key fails when
   rotation is not shown as enabled, or when the rotation period is longer than 365 days or is not a
