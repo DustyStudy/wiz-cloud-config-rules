@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please report security problems through GitHub's private vulnerability
-reporting ("Report a vulnerability" on the Security tab), not in a public
+reporting (["Report a vulnerability"](https://github.com/DustyStudy/wiz-cloud-config-rules/security/advisories/new) on the Security tab), not in a public
 issue. Include the rule, a sample resource JSON, and the result you expected.
 
 ## Scope
