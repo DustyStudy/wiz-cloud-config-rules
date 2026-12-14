@@ -98,5 +98,6 @@ Gate after the fixes: `./scripts/check-rules.sh` passes, 433 tests across 23 rul
 - A real Wiz tenant (RELEASE_CHECKLIST.md L1, L2): native types and Wiz's own field names.
 - Live results for ELB listeners, EC2 instances, RDS and Transfer servers (blocked by this
   organization's SCPs or cost). All four are covered in
-  [COMMERCIAL-LIVE-TEST.md](COMMERCIAL-LIVE-TEST.md); in GovCloud they remain blocked by the
-  organization's SCPs (see "Not created, and why").
+  [COMMERCIAL-LIVE-TEST.md](COMMERCIAL-LIVE-TEST.md); in GovCloud, ELB listeners, EC2
+  instances and Transfer servers stay blocked by the organization's SCPs, and RDS was not
+  created because it is slow and costly (see "Not created, and why").
