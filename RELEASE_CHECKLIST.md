@@ -16,12 +16,12 @@ Status: PASS, FAIL, OPEN (not yet run), BLOCKED (needs the owner).
 | 3 | README coverage claim | PASS | Lowest policy 92.9% (`ebs-volume-encrypted`), 96.4% with tests |
 | 4 | `python3 -m unittest discover -s scripts` | PASS | 46 pass (42 at v0.4.0) |
 | 5 | Terraform 1.9.8 and 1.16.4: `fmt -check -recursive`, module and example `init`/`validate`, `terraform test` | PASS | fmt clean, module and `examples/basic` valid, 5 of 5 on each |
-| 6 | CI, Security Scan and CodeQL on the release PR head | OPEN | Main at `0e2a67c` and `2a9dcaf`: CI and Security Scan (Gitleaks included) green, no `.gitleaksignore` change needed |
+| 6 | CI, Security Scan and CodeQL on the release PR head | PASS | Main at `0e2a67c` and `2a9dcaf`: CI and Security Scan (Gitleaks included) green, no `.gitleaksignore` change needed. Release commit `0b26ab2`: [CI](https://github.com/DustyStudy/wiz-cloud-config-rules/actions/runs/47968291756), [Security Scan](https://github.com/DustyStudy/wiz-cloud-config-rules/actions/runs/47968292666) and [CodeQL](https://github.com/DustyStudy/wiz-cloud-config-rules/actions/runs/47968290772) succeeded |
 | 7 | Independent review | PASS | See review record below |
 | 8 | Live run against real AWS configurations | PASS | Commercial account, 2026-12-07: 74 of 74 results as expected, stack destroyed and verified gone ([docs/COMMERCIAL-LIVE-TEST.md](docs/COMMERCIAL-LIVE-TEST.md)); GovCloud run from v0.4.0 ([docs/GOVCLOUD-LIVE-TEST.md](docs/GOVCLOUD-LIVE-TEST.md)) |
 | 9 | Live check in a Wiz tenant (L1, L2) | BLOCKED | No tenant access, as for v0.4.0 |
-| 10 | Merge the release PR, tag `v0.4.1`, GitHub release | OPEN | needs owner approval |
-| 11 | Profile/portfolio update for v0.4.1 | OPEN | after the release |
+| 10 | Merge the release PR, tag `v0.4.1`, GitHub release | PASS | PR #30 merged 2026-12-08 as `0b26ab2`; [release v0.4.1](https://github.com/DustyStudy/wiz-cloud-config-rules/releases/tag/v0.4.1) |
+| 11 | Profile/portfolio update for v0.4.1 | PASS | [DustyStudy/DustyStudy PR 141](https://github.com/DustyStudy/DustyStudy/pull/141) merged 2026-12-08 |
 
 Review record:
 
@@ -154,7 +154,7 @@ that records this evidence.
 | ID | Source | Finding | Status | Fix / evidence |
 |---|---|---|---|---|
 | F1 | S1 review | `s3-deny-insecure-transport`, `s3-default-encryption-cmk`, `iam-github-oidc-trust-pinned`: a JSON policy string with leading whitespace was URL-decoded, so `"f%61lse"` read as `false` and a non-denying policy passed; a `%` in a Sid made a compliant policy fail | FIXED | `decoded_text` decodes only text that is not valid JSON. 4 regression tests failed before, pass after (`f4d51ed`) |
-| F2 | S1 review | `s3-deny-insecure-transport` ignores the ARN region and account fields, so `arn:aws:s3:us-east-1:111122223333:b` counts as the bucket | FIXED on branch fix/f2-f10 | `covers` requires empty region and account fields, so such a resource no longer counts (fail closed); 3 regression tests fail on the old rule, pass after |
+| F2 | S1 review | `s3-deny-insecure-transport` ignores the ARN region and account fields, so `arn:aws:s3:us-east-1:111122223333:b` counts as the bucket | FIXED in v0.3.1 (PR 21) | `covers` requires empty region and account fields, so such a resource no longer counts (fail closed); 3 regression tests fail on the old rule, pass after |
 | F3 | S2 review | All rules: a null PascalCase key hid the lowerCamel value; sg passed `IpRanges: null` + `ipRanges: 0.0.0.0/0`, kms/log group passed, kms and OIDC skipped (OIDC also on `""`) | FIXED | `field()` skips null; OIDC `policy_raw` checks each key. 7 regression tests failed before, pass after (`e641031`) |
 | F4 | S2 review | cloudtrail, rds, log group: `KmsKeyId: false` or `" "` counted as a key | FIXED | requires a non-blank string; 4 regression tests (`e641031`) |
 | F5 | S2 review | kms: `RotationPeriodInDays: true` read as 1 day and passed | FIXED | booleans fail; regression test (`e641031`) |
@@ -162,7 +162,7 @@ that records this evidence.
 | F7 | S3 review | `draft_rule.py plan_tests`: `wiz.result = ...`, an aliased `data.wiz` or `data.wiz.result` with message text was filed as wording, not refused, so a wrong draft could be written | FIXED | every spelling of the result counts; mixed tests refused. Unit test fails on old code, passes after; plans for all rule tests identical before and after (`4502484`) |
 | F8 | S3 review | `scripts/requirements.txt` had no Dependabot updates | FIXED | pip entry for `/scripts` (`953209c`) |
 | F9 | S3 review | Wiz provider unbounded `>= 1.28` | FIXED | `~> 1.28` in module and example (`953209c`) |
-| F10 | S2 review | OIDC rule does not check statements whose federated principals are all GitHub Enterprise issuers (`.../<enterprise>`), so such roles skip | FIXED on branch fix/f2-f10 | `github_issuers` accepts `.../<enterprise>` provider ARNs and each issuer's own `:aud`/`:sub` keys must be pinned; 8 regression tests fail on the old rule, pass after |
+| F10 | S2 review | OIDC rule does not check statements whose federated principals are all GitHub Enterprise issuers (`.../<enterprise>`), so such roles skip | FIXED in v0.3.1 (PR 21) | `github_issuers` accepts `.../<enterprise>` provider ARNs and each issuer's own `:aud`/`:sub` keys must be pinned; 8 regression tests fail on the old rule, pass after |
 | F11 | S3 review | requirements tree includes `httpx2`, `httpcore2`, `httpx2-jsfetch`, `truststore` | NOT A BUG | PyPI metadata: anthropic 2.14.0 requires `httpx2`; httpx2 requires `httpcore2`, `truststore`, and `httpx2-jsfetch` on emscripten |
 | F12 | Own verification | After F3, `field`/`fieldd` were dead code in the OIDC rule (policy coverage 91.1%); the helper comment in all rules still said null wins | FIXED | removed; comment corrected; prompt digest re-pinned (`9dc80ab`) |
 | F13 | Codex | Regression from F3: `s3-default-encryption-cmk` passed `KMSMasterKeyID: null` + `kmsMasterKeyID: " "` | FIXED | key ID must be a non-blank string; 3 regression tests (`ddcf494`) |
