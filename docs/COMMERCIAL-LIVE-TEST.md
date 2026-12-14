@@ -17,7 +17,7 @@ VPC, certificate or secret left (instances terminated, the KMS key pending delet
 ## Results
 
 74 rule results: 35 pass, 28 skip, 11 fail. Every result matched the expected one. The same
-inputs gave the same results with the rules on `fix/v040-review` (missing KMS/ACM spec fails,
+inputs gave the same results with the v0.4.1 rules (missing KMS/ACM spec fails,
 ELB nested protocol), since no live resource lacks those fields.
 
 | Fixture | Rule | Expected and got |
