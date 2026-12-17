@@ -297,8 +297,8 @@ Evidence and the review findings fixed in this release are in
    existing rule; rules do not share code, so each file can be pasted alone.
 3. Write tests first, including one with the key field absent.
 4. Run `bash scripts/check.sh`. It runs `check-rules.sh`, the drafting script's tests,
-   `terraform fmt -check` and `terraform validate` and `test` for the module and the
-   example, prints only failures and exits non-zero on any. `bash scripts/check.sh rego`
+   `terraform fmt -check`, `terraform validate` and `test` for the module and
+   `terraform validate` for the example, prints only failures and exits non-zero on any. `bash scripts/check.sh rego`
    or `bash scripts/check.sh terraform` runs one half; the required CI jobs run the same
    halves. It needs `opa` 1.21.2, `jq`, `python3` and `terraform` 1.9.8 or later on `PATH`.
 

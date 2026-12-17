@@ -20,7 +20,7 @@ run() { # name command...: run a check, keep its output only if it fails
 }
 
 tf_root() { # dir [test]: init without a backend, validate, and optionally run terraform test
-  terraform -chdir="$1" init -backend=false -input=false >/dev/null &&
+  terraform -chdir="$1" init -backend=false -input=false &&
     terraform -chdir="$1" validate &&
     if [ "${2:-}" = test ]; then terraform -chdir="$1" test; fi
 }
