@@ -1,0 +1,14 @@
+# Risky paths: CI, Claude settings and hooks, the checks that define done, review rules,
+# the rules and module users install into their Wiz tenant, and dependency pins.
+# Code-owner review is not required (solo repo); this file documents what to read closely.
+# Require it once a second maintainer exists.
+/.github/                    @DustyStudy
+/.claude/                    @DustyStudy
+/scripts/check.sh            @DustyStudy
+/scripts/check-rules.sh      @DustyStudy
+/scripts/requirements.in     @DustyStudy
+/scripts/requirements.txt    @DustyStudy
+/REVIEW.md                   @DustyStudy
+/rules/                      @DustyStudy
+/terraform/                  @DustyStudy
+/docs/pqc-allow-list.yaml    @DustyStudy

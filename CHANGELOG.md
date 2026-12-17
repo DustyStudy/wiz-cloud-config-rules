@@ -6,6 +6,17 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/check.sh` runs the fast checks that define done (`check-rules.sh`, the drafting
+  script's tests, `terraform fmt`, `validate` and `test`), quiet on success. The required
+  `Rego fmt, check and tests` and `Terraform (...)` CI jobs now call it.
+- A Claude Code Stop hook (`.claude/hooks/on-stop.sh`) runs `scripts/check.sh` in cloud
+  sessions and sends failures back to Claude, giving up after 3 tries. `.claude/settings.json`
+  denies Claude's Edit tool on the hook, the settings and `scripts/check.sh`; that is a
+  guardrail only (a shell command can still write them), and the required CI jobs are the gate.
+- `.github/CODEOWNERS` for the risky paths and `REVIEW.md` for Claude Code Review.
+
 ### Changed
 
 - `s3-default-encryption-cmk` skips a bucket as a server access log destination only when it
