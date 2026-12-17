@@ -41,12 +41,9 @@ jobs:
           sudo mv opa /usr/local/bin/opa
           opa version
 
-      - name: Check rules
-        run: ./scripts/check-rules.sh
-
-      # Claude is stubbed and nothing is installed: these exercise the OPA sandbox only.
-      - name: Test rule drafting script
-        run: python3 -m unittest discover -s scripts -p "test_*.py"
+      # check-rules.sh and the drafting script's tests, the same gates the Claude Stop hook runs.
+      - name: Check rules and test rule drafting script
+        run: bash scripts/check.sh rego
 
   terraform:
     name: Terraform (${{ matrix.terraform }})
@@ -74,17 +71,6 @@ jobs:
           terraform_version: ${{ matrix.terraform }}
           terraform_wrapper: false
 
-      - name: terraform fmt
-        run: terraform fmt -check -recursive
-
-      # Plan-only tests with a mocked Wiz provider: no credentials, no API calls.
-      - name: Module validate and test
-        run: |
-          terraform -chdir=terraform init -backend=false -input=false >/dev/null
-          terraform -chdir=terraform validate
-          terraform -chdir=terraform test
-
-      - name: Example validate
-        run: |
-          terraform -chdir=examples/basic init -backend=false -input=false >/dev/null
-          terraform -chdir=examples/basic validate
+      # fmt, then validate and plan-only tests with a mocked Wiz provider: no credentials, no API calls.
+      - name: terraform fmt, validate and test
+        run: bash scripts/check.sh terraform
