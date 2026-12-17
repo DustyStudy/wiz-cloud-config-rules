@@ -296,7 +296,11 @@ Evidence and the review findings fixed in this release are in
    `expectedConfiguration`. Copy the `field` and `fieldd` helpers from an
    existing rule; rules do not share code, so each file can be pasted alone.
 3. Write tests first, including one with the key field absent.
-4. Run `./scripts/check-rules.sh` and `terraform -chdir=terraform test`.
+4. Run `bash scripts/check.sh`. It runs `check-rules.sh`, the drafting script's tests,
+   `terraform fmt -check` and `terraform validate` and `test` for the module and the
+   example, prints only failures and exits non-zero on any. `bash scripts/check.sh rego`
+   or `bash scripts/check.sh terraform` runs one half; the required CI jobs run the same
+   halves. It needs `opa` 1.21.2, `jq`, `python3` and `terraform` 1.9.8 or later on `PATH`.
 
 The Terraform module picks up the new folder automatically.
 
@@ -396,6 +400,13 @@ python scripts/draft_rule.py eval --rules ../held-out/rules --runs 3 --save ../h
 - It needs OPA on `PATH`, the packages in `scripts/requirements.txt` and
   `ANTHROPIC_API_KEY`. Nothing in CI calls Claude; CI runs the script's own
   tests with Claude stubbed.
+
+## Claude Code
+
+In Claude Code cloud sessions, a Stop hook (`.claude/hooks/on-stop.sh`) runs
+`scripts/check.sh` before Claude finishes and sends failures back to it; the cloud
+environment's setup script must install the tools above. `REVIEW.md` sets the rules for
+Claude Code Review, and `.github/CODEOWNERS` marks the risky paths.
 
 ## License
 
