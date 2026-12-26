@@ -13,5 +13,5 @@ way to make a non-compliant resource skip a rule, or a module input that
 silently weakens a rule.
 
 Out of scope: differences between the field names in the test fixtures and a
-specific Wiz tenant's resource JSON. Those are covered by the first-use check
-in the README.
+specific Wiz tenant's resource JSON. Those are covered by the
+[first-use check](docs/deploy.md#confirm-on-first-use-in-a-tenant).
