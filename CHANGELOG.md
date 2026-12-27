@@ -19,6 +19,9 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The README is shorter. The rule table and known limits moved to `docs/rules.md`, deployment to
+  `docs/deploy.md`, test results to `docs/validation.md`, and adding or drafting a rule to
+  `docs/writing-rules.md`.
 - `s3-default-encryption-cmk` skips a bucket as a server access log destination only when it
   uses SSE-S3 and its `logging.s3.amazonaws.com` grant carries an `aws:SourceArn` or
   `aws:SourceAccount` condition. One unconditioned grant no longer turns an SSE-S3 data bucket

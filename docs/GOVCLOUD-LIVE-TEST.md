@@ -3,7 +3,7 @@
 The rules were run against real resource configurations from an AWS GovCloud (US) test
 organization (partition `aws-us-gov`, FIPS endpoints). There is still no Wiz tenant, so this
 tests the Rego against the shapes the AWS APIs return, not Wiz's own input objects. Field names
-in a Wiz tenant still need the check in the README's "Confirm on first use".
+in a Wiz tenant still need the [first-use check](deploy.md#confirm-on-first-use-in-a-tenant).
 
 How: [`scripts/live_eval.py`](../scripts/live_eval.py) `capture` reads configurations with
 read-only Describe/Get/List calls and writes one input per resource in the AWS API shape;
