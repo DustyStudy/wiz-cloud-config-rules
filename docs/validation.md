@@ -15,19 +15,16 @@ What each rule cannot see is under [Known limits](rules.md#known-limits).
 | Against a short-lived proof stack in a commercial account (2026-12-07, [details](COMMERCIAL-LIVE-TEST.md)): ALB, NLB and Classic ELB listeners, EC2 instances, RDS, Transfer servers, CloudFront | 74 of 74 results matched the expected one, stack destroyed; no CloudFront pass case or ML-KEM key (see details) |
 | Against a real Wiz tenant | not run |
 
-Evidence and the review findings fixed in this release are in
-[RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md).
+Evidence for this release is in [RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md).
 
 ## Verified against real GovCloud configurations
 
 - `scripts/live_eval.py` captured S3 buckets, KMS keys, the organization
   trail, log groups, IAM roles, security groups, EBS volumes, ACM
   certificates and API Gateway domains from four GovCloud accounts and
-  graded each with OPA. Building ELB inputs from the real
-  `describe-load-balancers` response shape showed that a Classic ELB
-  listener was skipped instead of failed (the organization had no load
-  balancer to capture); that is fixed, along with two misleading fail
-  messages.
+  graded each with OPA. The organization had no load balancer to capture, so
+  ELB inputs were built from the real `describe-load-balancers` response
+  shape; live listeners are covered by the commercial run.
 - GovCloud offers `ML_DSA_44` and `ML_DSA_87` KMS keys, and every ELB policy
   on the PQ and CNSA 1.0 lists. A REST regional API Gateway domain there
   refused `SecurityPolicy_TLS13_1_2_PQ_2025_09` and accepted its FIPS

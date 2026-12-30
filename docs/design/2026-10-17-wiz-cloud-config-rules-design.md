@@ -1,7 +1,7 @@
 # wiz-cloud-config-rules: design
 
 Date: 2026-10-17
-Status: approved 2026-10-17 (revised after peer review)
+Status: approved 2026-10-17
 
 ## Goal
 
@@ -11,7 +11,7 @@ A public library of Wiz custom Cloud Configuration Rules (CCRs) for AWS that:
 2. are proven by unit tests without a Wiz tenant, and
 3. can be loaded into any future Wiz tenant either by pasting into the Wiz UI or with Terraform.
 
-All content is written from public AWS, OPA and Wiz sources. Nothing comes from any employer.
+All content is written from public AWS, OPA and Wiz sources.
 
 ## Success criteria
 
@@ -167,7 +167,6 @@ Mocking proves the module's wiring, not that the Wiz API accepts the values. A r
 
 - README: summary; rule table with 800-53 controls; quickstart for paste and for Terraform; adding a rule; validation status (verified by `opa test` and `terraform test`, plus the first-tenant check: confirm native types, run each rule's test against one real resource, set `native_type_overrides`); a mermaid diagram (rule folder → `opa test` → Terraform → Wiz).
 - LICENSE (MIT), SECURITY.md, CHANGELOG.md.
-- No employer references; no job-search wording.
 
 ## Out of scope (v0.1.0)
 
