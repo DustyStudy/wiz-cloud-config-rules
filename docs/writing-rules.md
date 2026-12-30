@@ -95,15 +95,11 @@ python scripts/draft_rule.py eval --rules ../held-out/rules --runs 3 --save ../h
 - The eval covers every rule under `rules/aws`, and this repository is public, so a model
   may have seen these policies and their tests. Treat its score as an upper
   bound, not as a measure of how well Claude drafts a new rule.
-- The prompt and the rule descriptions were revised after a first eval, so
-  scores on the 13 rules from before v0.4.0 are no longer a blind measure;
-  confirm on new rules.
-- The prompt changed again: it now lets a draft import
-  `future.keywords.contains` and `future.keywords.every` when it uses them
-  (before, only `if` and `in`, so a draft using `every` or `contains` could
-  not pass `--v0-compatible`), and the output limit rose from 16,000 to 64,000
-  tokens. Scores from before this change are not comparable with scores after
-  it. A test pins the prompt, so any later change is deliberate.
+- The prompt and the rule descriptions were tuned on the 13 rules from before
+  v0.4.0, so scores on those are not a blind measure; confirm on new rules.
+- Scores are comparable only between runs with the same prompt and output
+  limit. The prompt lets a draft import `future.keywords.if`, `in`, `contains`
+  and `every`. A test pins the prompt, so any change to it is deliberate.
 - A draft is run as untrusted code: in a temporary folder with only the draft
   and a copy of the test file, without your environment variables, and with
   OPA capabilities that remove network access, non-deterministic built-ins,
