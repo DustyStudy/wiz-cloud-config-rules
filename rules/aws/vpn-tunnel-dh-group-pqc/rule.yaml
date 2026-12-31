@@ -1,0 +1,33 @@
+id: vpn-tunnel-dh-group-pqc
+name: Site-to-Site VPN tunnels allow no Diffie-Hellman group below CNSA 1.0
+description: >-
+  PQC readiness. A Site-to-Site VPN connection fails when a tunnel allows a Diffie-Hellman group below
+  CNSA 1.0 in phase 1 or phase 2: 2, 5, 14, 19 (P-256), 22, 23, 24 or any group not listed. The US
+  Government joint statement of 2026-12-30 says to mitigate groups 22, 23 and 24 immediately. A phase
+  with no groups set has the AWS default, every group, and fails, as does a connection with no readable
+  tunnel options. Groups 2, 5, 22, 23 and 24 fail even when ML-KEM is required; group 14 or 19 passes
+  when the tunnel allows only IKEv2 and both phases have a required round that lists only ML-KEM
+  methods (35, 36, 37). Rule vpn-tunnel-dh-group-pqc-interim reports the CNSA 1.0 tier.
+  Fields are read nested under Options or flat on the resource. A deleted or deleting connection is skipped.
+severity: HIGH
+target_native_types: [vpnConnection]
+nist_800_53: [SC-8, SC-8(1), SC-13]
+advisory: "NSA CSA PP-26-4956 (Immediate Actions to Push Toward Post-Quantum, Dec 2026), section 2; US Government joint statement on post-quantum cryptography, 2026-12-30"
+remediation: |
+  Allow only IKEv2 and group 20 in both phases of both tunnels, after checking that the customer
+  gateway supports them. Change one tunnel at a time, because a change interrupts that tunnel.
+
+  ```hcl
+  resource "aws_vpn_connection" "this" {
+    customer_gateway_id = aws_customer_gateway.this.id
+    transit_gateway_id  = aws_ec2_transit_gateway.this.id
+    type                = "ipsec.1"
+
+    tunnel1_ike_versions             = ["ikev2"]
+    tunnel1_phase1_dh_group_numbers = [20]
+    tunnel1_phase2_dh_group_numbers = [20]
+    tunnel2_ike_versions             = ["ikev2"]
+    tunnel2_phase1_dh_group_numbers = [20]
+    tunnel2_phase2_dh_group_numbers = [20]
+  }
+  ```

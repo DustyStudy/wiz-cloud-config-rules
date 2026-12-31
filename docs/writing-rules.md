@@ -69,8 +69,8 @@ python scripts/draft_rule.py eval --rules ../held-out/rules --runs 3 --save ../h
   | `claude-opus-5-5` | $20.00 | $1.28 |
   | `claude-haiku-5-5` | $0.50 | $0.032 |
 
-  `eval` sends one request per rule per run, so the 23 rules here with
-  `--runs 3` on `claude-opus-5-5` can cost up to 69 x $1.28 = $88.32 in
+  `eval` sends one request per rule per run, so the 25 rules here with
+  `--runs 3` on `claude-opus-5-5` can cost up to 75 x $1.28 = $96.00 in
   output.
 
 - `draft` writes `policy.rego` only when every behavior test (a test of

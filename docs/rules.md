@@ -34,6 +34,8 @@ Every rule, what makes it fail, and what it cannot see. The rules have not run i
 | [`apigw-domain-tls-policy-pq-interim`](../rules/aws/apigw-domain-tls-policy-pq-interim) | PQC interim tier: the domain policy is classical TLS 1.3 only | MEDIUM | SC-8, SC-8(1), SC-13 |
 | [`transfer-ssh-policy-pq`](../rules/aws/transfer-ssh-policy-pq) | PQC: a Transfer server offers FTP, FTPS or AS2, or its SSH policy is missing or has no ML-KEM key exchange (no interim tier) | HIGH | SC-8, SC-8(1), SC-13 |
 | [`cloudfront-viewer-tls-policy-pq`](../rules/aws/cloudfront-viewer-tls-policy-pq) | PQC: a distribution uses the default certificate or a viewer policy that allows TLS below 1.2 (every policy offers hybrid PQ on TLS 1.3; no interim tier) | HIGH | SC-8, SC-8(1), SC-13 |
+| [`vpn-tunnel-dh-group-pqc`](../rules/aws/vpn-tunnel-dh-group-pqc) | PQC FAIL tier: a Site-to-Site VPN tunnel allows Diffie-Hellman group 2, 5, 22, 23 or 24, or allows group 14, 19 or an unknown one without a required ML-KEM round; also a tunnel left on the AWS defaults, or no readable tunnel options | HIGH | SC-8, SC-8(1), SC-13 |
+| [`vpn-tunnel-dh-group-pqc-interim`](../rules/aws/vpn-tunnel-dh-group-pqc-interim) | PQC interim tier: a tunnel allows only groups 15-18, 20 and 21 and can come up without ML-KEM | MEDIUM | SC-8, SC-8(1), SC-13 |
 
 ## Post-quantum (PQC) readiness rules
 
@@ -78,6 +80,16 @@ and the rules disagree. CloudFront offers `X25519MLKEM768` and
 `SecP256r1MLKEM768` on TLS 1.3 under every viewer policy, so its rule grades
 only the TLS minimum.
 
+The VPN rules also follow the
+[US Government joint statement of 2026-12-30](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4687735/usg-follow-up-joint-statement-on-post-quantum-cryptography/),
+which says to mitigate Diffie-Hellman groups 22, 23 and 24 immediately. AWS
+[allows them by default](https://docs.aws.amazon.com/vpn/latest/s2svpn/tunnel-configure.html),
+so a tunnel whose options were never set fails. From 2027-03-01 AWS
+[defaults new connections to IKEv2 and group 20](https://aws.amazon.com/blogs/networking-and-content-delivery/new-site-to-site-vpn-connections-will-default-to-recommended-cryptography/);
+existing ones keep their settings. How the API reports unset options after that date is
+not known yet. A tunnel is post-quantum only when it
+allows IKEv2 alone and both phases have a `required` round that lists only ML-KEM.
+
 The control mappings show which 800-53 controls a rule provides evidence for.
 A rule is partial evidence for a control, not a full implementation of it.
 
@@ -120,8 +132,14 @@ A rule is partial evidence for a control, not a full implementation of it.
 - The PQC tiers interpret NSA PP-26-4956 for AWS policy names; the advisory
   itself does not name AWS policies. Interim TLS 1.3 policies still offer
   P-256 groups; they are graded interim because section 2 accepts TLS 1.3.
+- The VPN rules grade Diffie-Hellman groups and ML-KEM rounds only: not ciphers, hashes,
+  authentication, or IKEv1 in the interim tier. They are tested with made-up inputs in the
+  shape of the EC2 API, not against a real VPN connection. If Wiz does not return the
+  tunnel options, every connection fails; if it returns the groups but not the ML-KEM
+  rounds, a post-quantum tunnel is graded by its groups. Leave the rules out with
+  `exclude_rules` in either case.
 - The `target_native_types` of the PQC rules (`certificate`, `listener`,
-  `domainName`, `server`, `distribution`) are not yet checked against a Wiz tenant; use
+  `domainName`, `server`, `distribution`, `vpnConnection`) are not yet checked against a Wiz tenant; use
   `native_type_overrides` if a name differs.
 - Rules use common OPA built-ins (`json.unmarshal`, `urlquery.decode`,
   `object.get`, `array.concat`, `glob.match` and string functions). The Wiz runtime's
