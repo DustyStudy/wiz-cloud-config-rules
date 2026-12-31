@@ -3,7 +3,7 @@
 **Wiz rules for AWS that fail when data is missing, instead of quietly passing.**
 
 A custom Wiz rule that misreads its input does not raise an error. In Rego a missing field is undefined, the rule falls
-through to `pass`, and everything looks compliant. These 23 rules are written and tested to avoid that. They cover a
+through to `pass`, and everything looks compliant. These 25 rules are written and tested to avoid that. They cover a
 FedRAMP-style AWS baseline and post-quantum readiness, are mapped to NIST SP 800-53, and work in commercial AWS and GovCloud.
 They are for security teams that run [Wiz](https://www.wiz.io/).
 
@@ -109,9 +109,9 @@ Full guide: [permissions, variables and the first-use check](docs/deploy.md).
 | Identity | [GitHub OIDC role not pinned to one repository](rules/aws/iam-github-oidc-trust-pinned) |
 | Data | [KMS key rotation off](rules/aws/kms-cmk-rotation), [RDS unencrypted or public](rules/aws/rds-encrypted-not-public), [EBS volume unencrypted](rules/aws/ebs-volume-encrypted) |
 | Logging | [CloudTrail without validation, KMS or multi-Region](rules/aws/cloudtrail-integrity), [log group without KMS or 365-day retention](rules/aws/cloudwatch-log-group-retention-kms) |
-| Post-quantum | Weak or classical-only [KMS keys](rules/aws/kms-key-spec-pqc-ready), [ACM certificates](rules/aws/acm-cert-key-algorithm-pqc), [load balancer](rules/aws/elb-tls-policy-pq-hybrid), [API Gateway](rules/aws/apigw-domain-tls-policy-pq), [Transfer Family](rules/aws/transfer-ssh-policy-pq) and [CloudFront](rules/aws/cloudfront-viewer-tls-policy-pq) policies |
+| Post-quantum | Weak or classical-only [KMS keys](rules/aws/kms-key-spec-pqc-ready), [ACM certificates](rules/aws/acm-cert-key-algorithm-pqc), [load balancer](rules/aws/elb-tls-policy-pq-hybrid), [API Gateway](rules/aws/apigw-domain-tls-policy-pq), [Transfer Family](rules/aws/transfer-ssh-policy-pq) and [CloudFront](rules/aws/cloudfront-viewer-tls-policy-pq) policies, [VPN tunnel](rules/aws/vpn-tunnel-dh-group-pqc) Diffie-Hellman groups |
 
-[Exact fail conditions, severity and controls for all 23 rules](docs/rules.md)
+[Exact fail conditions, severity and controls for all 25 rules](docs/rules.md)
 
 ## How it works
 
@@ -141,7 +141,7 @@ Terraform module turns each folder into one Wiz rule.
 |---|---|
 | Real GovCloud configurations, read-only, plus a short-lived test stack | [194 + 148 results, all as expected](docs/GOVCLOUD-LIVE-TEST.md) |
 | Short-lived test stack in a commercial account | [74 of 74 results as expected](docs/COMMERCIAL-LIVE-TEST.md) |
-| Unit tests | 479 `opa test` cases across 23 rules on `main`, each policy at 92% line coverage or higher |
+| Unit tests | 511 `opa test` cases across 25 rules on `main`, each policy at 92% line coverage or higher |
 | Terraform module | 5 `terraform test` runs on 1.9.8 and 1.16.4, with a mocked Wiz provider |
 | **Real Wiz tenant** | **Not run** |
 

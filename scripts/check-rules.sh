@@ -60,5 +60,8 @@ apigw-domain-policy pass pq_policies apigw-domain-tls-policy-pq apigw-domain-tls
 apigw-domain-policy interim cnsa1_policies apigw-domain-tls-policy-pq apigw-domain-tls-policy-pq-interim
 transfer-ssh-policy pass pq_policies transfer-ssh-policy-pq
 cloudfront-viewer-policy pass pq_policies cloudfront-viewer-tls-policy-pq
+vpn-dh-group pass ml_kem_methods vpn-tunnel-dh-group-pqc vpn-tunnel-dh-group-pqc-interim
+vpn-dh-group interim cnsa1_groups vpn-tunnel-dh-group-pqc vpn-tunnel-dh-group-pqc-interim
+vpn-dh-group deprecated deprecated_groups vpn-tunnel-dh-group-pqc vpn-tunnel-dh-group-pqc-interim
 MAP
 exit "${status}"

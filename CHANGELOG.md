@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `vpn-tunnel-dh-group-pqc` (HIGH) and `vpn-tunnel-dh-group-pqc-interim` (MEDIUM) grade the
+  Diffie-Hellman groups and ML-KEM rounds of Site-to-Site VPN tunnels. The US Government joint
+  statement of 2026-12-30 says to mitigate groups 22, 23 and 24 immediately, and AWS allows them by
+  default, so expect a failure for every connection whose tunnel options were never set. The native
+  type `vpnConnection` and the field names are not confirmed in a Wiz tenant.
 - `scripts/check.sh` runs the fast checks that define done (`check-rules.sh`, the drafting
   script's tests, `terraform fmt`, `validate` and `test`), quiet on success. The required
   `Rego fmt, check and tests` and `Terraform (...)` CI jobs now call it.
