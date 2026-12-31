@@ -88,7 +88,7 @@ so a tunnel whose options were never set fails. From 2027-03-01 AWS
 [defaults new connections to IKEv2 and group 20](https://aws.amazon.com/blogs/networking-and-content-delivery/new-site-to-site-vpn-connections-will-default-to-recommended-cryptography/);
 existing ones keep their settings. How the API reports unset options after that date is
 not known yet. A tunnel is post-quantum only when it
-allows IKEv2 alone and both phases have a `required` round that lists only ML-KEM.
+allows IKEv2 alone and both phases have a `required` round, or a group list, that holds only ML-KEM.
 
 The control mappings show which 800-53 controls a rule provides evidence for.
 A rule is partial evidence for a control, not a full implementation of it.

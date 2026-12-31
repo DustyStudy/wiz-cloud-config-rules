@@ -6,8 +6,8 @@ description: >-
   Government joint statement of 2026-12-30 says to mitigate groups 22, 23 and 24 immediately. A phase
   with no groups set has the AWS default, every group, and fails, as does a connection with no readable
   tunnel options. Groups 2, 5, 22, 23 and 24 fail even when ML-KEM is required; group 14 or 19 passes
-  when the tunnel allows only IKEv2 and both phases have a required round that lists only ML-KEM
-  methods (35, 36, 37). Rule vpn-tunnel-dh-group-pqc-interim reports the CNSA 1.0 tier.
+  when the tunnel allows only IKEv2 and both phases have a required round, or a group list, that holds
+  only ML-KEM methods (35, 36, 37). Rule vpn-tunnel-dh-group-pqc-interim reports the CNSA 1.0 tier.
   Fields are read nested under Options or flat on the resource. A deleted or deleting connection is skipped.
 severity: HIGH
 target_native_types: [vpnConnection]

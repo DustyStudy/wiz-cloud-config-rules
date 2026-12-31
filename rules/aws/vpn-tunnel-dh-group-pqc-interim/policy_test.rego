@@ -99,6 +99,12 @@ test_flat_camel_case_and_plain_values if {
 	wiz.result == "fail" with input as {"options": {"tunnelOptions": [{"phase1DHGroupNumbers": [{"value": 20}], "phase2DHGroupNumbers": [21]}]}}
 }
 
+test_ml_kem_in_the_group_lists if {
+	wiz.result == "pass" with input as vpn([tunnel([20], [37], ["ikev2"], required, [])])
+	wiz.result == "fail" with input as vpn([tunnel([20], [20, 37], ["ikev2"], [], [])])
+	wiz.result == "pass" with input as vpn([tunnel([14], [37], ["ikev2"], [], [])])
+}
+
 test_deleted_connection_skips if {
 	every s in ["deleted", "deleting", "Deleted"] {
 		wiz.result == "skip" with input as {"State": s}

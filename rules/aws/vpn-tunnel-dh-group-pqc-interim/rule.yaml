@@ -4,7 +4,7 @@ description: >-
   PQC readiness, INTERIM tier. A Site-to-Site VPN connection fails when a tunnel allows only CNSA 1.0
   Diffie-Hellman groups (15, 16, 17, 18, 20 or 21) and can come up without ML-KEM. A tunnel passes when
   it allows only IKEv2 and both phases have an additional key exchange round marked required that lists
-  only ML-KEM methods (35, 36, 37). An optional round, a round that also lists a classical method, or a
+  only ML-KEM methods (35, 36, 37), or a group list that holds only those. An optional round, a round that also lists a classical method, or a
   tunnel that allows IKEv1 is interim. Weaker tunnels, and connections with no readable tunnel options,
   pass here; vpn-tunnel-dh-group-pqc fails them.
   Fields are read nested under Options or flat on the resource. A deleted or deleting connection is skipped.

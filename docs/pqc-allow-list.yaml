@@ -94,7 +94,7 @@ transfer-ssh-policy:  # rule: transfer-ssh-policy-pq (no interim tier)
     - TransferSecurityPolicy-AS2Restricted-2025-07
 
 vpn-dh-group:  # rules: vpn-tunnel-dh-group-pqc, vpn-tunnel-dh-group-pqc-interim; IKE group and method numbers
-  pass:  # ML-KEM-512, 768 and 1024, as the only methods of a required IKEv2 round in both phases
+  pass:  # ML-KEM-512, 768 and 1024, as the only methods of a required IKEv2 round, or of the group list, in both phases
     - 35
     - 36
     - 37

@@ -141,7 +141,7 @@ Terraform module turns each folder into one Wiz rule.
 |---|---|
 | Real GovCloud configurations, read-only, plus a short-lived test stack | [194 + 148 results, all as expected](docs/GOVCLOUD-LIVE-TEST.md) |
 | Short-lived test stack in a commercial account | [74 of 74 results as expected](docs/COMMERCIAL-LIVE-TEST.md) |
-| Unit tests | 508 `opa test` cases across 25 rules on `main`, each policy at 92% line coverage or higher |
+| Unit tests | 511 `opa test` cases across 25 rules on `main`, each policy at 92% line coverage or higher |
 | Terraform module | 5 `terraform test` runs on 1.9.8 and 1.16.4, with a mocked Wiz provider |
 | **Real Wiz tenant** | **Not run** |
 

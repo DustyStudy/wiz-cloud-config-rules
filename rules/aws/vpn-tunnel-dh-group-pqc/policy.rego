@@ -75,29 +75,35 @@ names(obj, pascal, camel) := {entry(x) | some x in raw} if {
 	is_array(raw)
 } else := {"unreadable"}
 
-# A phase with no groups set has the AWS default: every group.
-groups(tunnel, pascal, camel) := v if {
+# A phase with no groups set has the AWS default: every group (phase 1 has no group 5).
+groups(tunnel, pascal, camel, not_offered) := v if {
 	v := names(tunnel, pascal, camel)
 	count(v) > 0
-} else := (deprecated_groups | cnsa1_groups) | {"14", "19"}
+} else := ((deprecated_groups | cnsa1_groups) | {"14", "19"}) - not_offered
 
-tunnel_groups(tunnel) := groups(tunnel, "Phase1DHGroupNumbers", "phase1DHGroupNumbers") | groups(tunnel, "Phase2DHGroupNumbers", "phase2DHGroupNumbers")
+tunnel_groups(tunnel) := groups(tunnel, "Phase1DHGroupNumbers", "phase1DHGroupNumbers", {"5"}) | groups(tunnel, "Phase2DHGroupNumbers", "phase2DHGroupNumbers", set())
+
+# The phase's own group list holds only ML-KEM methods, which AWS accepts there too.
+requires_ml_kem(tunnel, phase) if only_ml_kem(names(tunnel, sprintf("Phase%dDHGroupNumbers", [phase]), sprintf("phase%dDHGroupNumbers", [phase])))
 
 # A required round that lists only ML-KEM methods. An optional round, or one that also lists a
 # classical method, can come up without ML-KEM.
-requires_ml_kem(tunnel, pascal, camel) if {
-	some x in fieldd(tunnel, pascal, camel, [])
+requires_ml_kem(tunnel, phase) if {
+	some x in fieldd(tunnel, sprintf("Phase%dAdditionalKeyExchanges", [phase]), sprintf("phase%dAdditionalKeyExchanges", [phase]), [])
 	lower(fieldd(x, "Requirement", "requirement", "")) == "required"
-	methods := names(x, "KeyExchangeMethods", "keyExchangeMethods")
+	only_ml_kem(names(x, "KeyExchangeMethods", "keyExchangeMethods"))
+}
+
+only_ml_kem(methods) if {
 	count(methods) > 0
 	count(methods - ml_kem_methods) == 0
 }
 
-# ML-KEM rounds exist only in IKEv2; a missing list means AWS allows IKEv1 as well.
+# ML-KEM exists only in IKEv2; a missing list means AWS allows IKEv1 as well.
 post_quantum(tunnel) if {
 	names(tunnel, "IkeVersions", "ikeVersions") == {"ikev2"}
-	requires_ml_kem(tunnel, "Phase1AdditionalKeyExchanges", "phase1AdditionalKeyExchanges")
-	requires_ml_kem(tunnel, "Phase2AdditionalKeyExchanges", "phase2AdditionalKeyExchanges")
+	requires_ml_kem(tunnel, 1)
+	requires_ml_kem(tunnel, 2)
 }
 
 tunnel_tier(tunnel) := "fail" if {
@@ -105,7 +111,7 @@ tunnel_tier(tunnel) := "fail" if {
 } else := "pass" if {
 	post_quantum(tunnel)
 } else := "interim" if {
-	count(tunnel_groups(tunnel) - cnsa1_groups) == 0
+	count((tunnel_groups(tunnel) - cnsa1_groups) - ml_kem_methods) == 0
 } else := "fail"
 
 tiers := {tunnel_tier(t) | some t in tunnels}
